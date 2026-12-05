@@ -81,9 +81,37 @@ public final class Store {
         return new File(dir("covers"), md5 + ".jpg");
     }
 
+    /** The account's books, as the last sync left them. */
     public synchronized List<Remote.Book> books() {
+        return list("books.json");
+    }
+
+    /** Books brought over USB (data/UsbImport.java). */
+    public synchronized List<Remote.Book> usbBooks() {
+        return list("usb_books.json");
+    }
+
+    public synchronized void saveUsbBooks(List<Remote.Book> books) throws IOException {
+        saveList("usb_books.json", books);
+    }
+
+    /** Both lists, one entry per book (the account's where both have it). */
+    public synchronized List<Remote.Book> allBooks() {
+        List<Remote.Book> out = new ArrayList<>(books());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Remote.Book b : out) seen.add(b.md5);
+        for (Remote.Book b : usbBooks()) if (seen.add(b.md5)) out.add(b);
+        return out;
+    }
+
+    public synchronized boolean fromUsb(String md5) {
+        for (Remote.Book b : usbBooks()) if (b.md5.equals(md5)) return true;
+        return false;
+    }
+
+    private List<Remote.Book> list(String name) {
         List<Remote.Book> out = new ArrayList<>();
-        File f = new File(context.getFilesDir(), "books.json");
+        File f = new File(context.getFilesDir(), name);
         if (!f.exists()) return out;
         try {
             JSONArray rows = new JSONArray(read(f));
@@ -95,13 +123,17 @@ public final class Store {
     }
 
     public synchronized void saveBooks(List<Remote.Book> books) throws IOException {
+        saveList("books.json", books);
+    }
+
+    private void saveList(String name, List<Remote.Book> books) throws IOException {
         JSONArray rows = new JSONArray();
         try {
             for (Remote.Book b : books) rows.put(b.toJson());
         } catch (JSONException e) {
             throw new IOException(e);
         }
-        File f = new File(context.getFilesDir(), "books.json");
+        File f = new File(context.getFilesDir(), name);
         File tmp = new File(f.getPath() + ".tmp");
         FileOutputStream out = new FileOutputStream(tmp);
         try {
@@ -155,6 +187,15 @@ public final class Store {
     }
 
     // --- settings -------------------------------------------------------------
+
+    /** Used without an account: books come over USB only. */
+    public boolean offline() {
+        return settings.getBoolean("offline", false);
+    }
+
+    public void setOffline(boolean on) {
+        settings.edit().putBoolean("offline", on).commit();
+    }
 
     public int fontSize() {
         return settings.getInt("fontSize", 20);

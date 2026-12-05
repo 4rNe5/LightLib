@@ -43,11 +43,15 @@ public final class Remote {
         public long size;
         public boolean hasCover;
         public long addedAt;
+        /** A book over USB in its translated copy: the language, and paragraphs translated (0: the original). */
+        public String translatedLang;
+        public int translated;
 
         public JSONObject toJson() throws JSONException {
             JSONObject o = new JSONObject();
             o.put("md5", md5).put("file_name", fileName).put("title", title).put("author", author)
                     .put("format", format).put("size_bytes", size).put("cover", hasCover).put("added", addedAt);
+            if (translated > 0) o.put("translated_lang", translatedLang).put("translated", translated);
             return o;
         }
 
@@ -61,6 +65,8 @@ public final class Remote {
             b.size = o.optLong("size_bytes", 0);
             b.hasCover = o.optBoolean("cover", false);
             b.addedAt = o.optLong("added", 0);
+            b.translatedLang = o.optString("translated_lang", null);
+            b.translated = o.optInt("translated", 0);
             return b;
         }
     }

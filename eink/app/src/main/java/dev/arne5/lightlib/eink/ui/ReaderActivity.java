@@ -181,7 +181,7 @@ public final class ReaderActivity extends Activity {
                 Dom.Element doc = book.document(s);
                 flow = new Flow(doc, s.item.path);
                 flowOf = t.section;
-                t.pos = flow.posOf(Cfi.resolveLocal(doc, parsed, false));
+                t.pos = flow.posOf(Cfi.resolveNearest(doc, parsed));
                 return t;
             }
         }

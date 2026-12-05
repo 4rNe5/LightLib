@@ -427,6 +427,31 @@ public final class Cfi {
         return partsToNode(root, all.get(all.size() - 1));
     }
 
+    /**
+     * As [resolveLocal], and where the path goes on past what the document
+     * has, the deepest node it does reach: a place written in the original
+     * book read in its translated copy (eink_package.dart), whose
+     * paragraphs hold other text - the paragraph is there, the offset in it
+     * may not be. Not foliate's; foliate's own is [resolveLocal].
+     */
+    public static Point resolveNearest(Dom.Element root, Parsed parsed) {
+        Point exact = resolveLocal(root, parsed, false);
+        if (exact != null) return exact;
+        List<List<Part>> all = parsed.collapse(false);
+        if (all.size() < 2) return null;
+        List<Part> parts = all.get(all.size() - 1);
+        for (int k = parts.size() - 1; k >= 1; k--) {
+            List<Part> head = new ArrayList<>();
+            for (int i = 0; i < k; i++) {
+                Part q = parts.get(i);
+                head.add(new Part(q.index, q.id, null));
+            }
+            Point p = partsToNode(root, head);
+            if (p != null) return p;
+        }
+        return null;
+    }
+
     /** The first path: the spine step, which names the section. */
     public static List<Part> top(Parsed parsed) {
         List<List<Part>> all = parsed.collapse(false);

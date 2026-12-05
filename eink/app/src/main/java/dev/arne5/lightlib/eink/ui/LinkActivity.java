@@ -21,6 +21,7 @@ import javax.net.ssl.SSLException;
 
 import dev.arne5.lightlib.eink.App;
 import dev.arne5.lightlib.eink.R;
+import dev.arne5.lightlib.eink.data.Store;
 import dev.arne5.lightlib.eink.net.Account;
 
 /** Links this device to the owner's account with a code from the phone or the web. */
@@ -45,12 +46,13 @@ public final class LinkActivity extends Activity {
 
         code = new EditText(this);
         code.setHint(R.string.link_hint);
-        Ui.font(code, false);
         code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
         code.setGravity(Gravity.CENTER);
         code.setSingleLine(true);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        // After the input type: a password type sets a monospace face of its own (no Hangul on 4.4).
+        Ui.font(code, false);
         code.setFilters(new InputFilter[] {new InputFilter.AllCaps(), new InputFilter.LengthFilter(12)});
         code.setImeOptions(EditorInfo.IME_ACTION_GO);
         code.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -75,7 +77,23 @@ public final class LinkActivity extends Activity {
         status = Ui.text(this, "", 17, false);
         status.setPadding(0, Ui.dp(this, 16), 0, 0);
         box.addView(status);
-        setContentView(box);
+
+        TextView offlineBody = Ui.text(this, getString(R.string.link_offline_body), 16, false);
+        offlineBody.setPadding(0, Ui.dp(this, 28), 0, Ui.dp(this, 10));
+        box.addView(offlineBody);
+        Button offline = Ui.button(this, getString(R.string.link_offline), new Runnable() {
+            @Override
+            public void run() {
+                Store.get(LinkActivity.this).setOffline(true);
+                startActivity(new Intent(LinkActivity.this, LibraryActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                finish();
+            }
+        });
+        box.addView(offline, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(box);
+        setContentView(scroll);
     }
 
     private void link() {
@@ -106,6 +124,7 @@ public final class LinkActivity extends Activity {
                     @Override
                     public void run() {
                         if (m == null) {
+                            Store.get(LinkActivity.this).setOffline(false);
                             startActivity(new Intent(LinkActivity.this, LibraryActivity.class)
                                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
                             finish();

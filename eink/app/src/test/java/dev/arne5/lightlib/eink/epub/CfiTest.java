@@ -125,4 +125,24 @@ public class CfiTest {
         assertEquals(null, Flow.glyphOf(Dom.parse("<img alt=\"絵\" src=\"p.jpg\"/>")));
         assertEquals("", Flow.glyphOf(Dom.parse("<img class=\"gaiji-line\" alt=\"\" src=\"g.png\"/>")));
     }
+
+    @Test
+    public void aPlaceInTheOriginalFindsItsParagraphInTheTranslatedCopy() throws Exception {
+        // The phone's place: in the text after the ruby of the second paragraph.
+        Dom.Element original = Dom.parse(DOC);
+        Cfi.Parsed place = Cfi.parse("epubcfi(/6/8!/4/2[toc-s008]/4/3:2)");
+        Cfi.Point exact = Cfi.resolveNearest(original, place);
+        assertTrue(exact.node instanceof Dom.Text);
+        assertEquals("太郎は歩いた。", ((Dom.Text) exact.node).value.toString());
+
+        // The copy made for the e-ink reader: that paragraph is one line of Korean.
+        Dom.Element copy = Dom.parse(DOC.replace(
+                "<p>　<ruby>純<rt>じゅん</rt></ruby>太郎は<!-- note -->歩いた。</p>",
+                "<p>준타로는 걸었다.</p>"));
+        assertEquals(null, Cfi.resolveLocal(copy, place, false));
+        Cfi.Point near = Cfi.resolveNearest(copy, place);
+        assertNotNull(near);
+        assertEquals("p", ((Dom.Element) near.node).name);
+        assertEquals("준타로는 걸었다.", ((Dom.Text) ((Dom.Element) near.node).children.get(0)).value.toString());
+    }
 }

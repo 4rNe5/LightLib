@@ -34,12 +34,15 @@ import dev.arne5.lightlib.eink.App;
 import dev.arne5.lightlib.eink.R;
 import dev.arne5.lightlib.eink.data.Store;
 import dev.arne5.lightlib.eink.data.Sync;
+import dev.arne5.lightlib.eink.data.UsbImport;
 import dev.arne5.lightlib.eink.net.Account;
 import dev.arne5.lightlib.eink.net.Remote;
 
 /**
- * The account's books: covers, titles, how far each is read, which are on
- * this device. A tap opens a book (fetching it first); the buttons and
+ * The account's books and those brought over USB (UsbImport): covers,
+ * titles, how far each is read, which are on this device. Without an
+ * account (Store.offline) the list is the USB books alone. A tap opens a
+ * book (fetching it first when it is the account's); the buttons and
  * the volume keys turn the list a screen at a time (an e-ink screen does
  * not scroll well).
  */
@@ -52,14 +55,20 @@ public final class LibraryActivity extends Activity {
     private final List<Remote.Book> books = new ArrayList<>();
     private final Map<String, String> downloading = new HashMap<>();
     private final Map<String, Bitmap> covers = new HashMap<>();
+    private final java.util.Set<String> inAccount = new java.util.HashSet<>();
+    /** Books whose file here is a translated copy brought over USB. */
+    private final java.util.Set<String> translated = new java.util.HashSet<>();
     private final Adapter adapter = new Adapter();
     private boolean syncing;
+    private boolean importing;
+    private boolean linked;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         store = Store.get(this);
-        if (!Account.get(this).linked()) {
+        linked = Account.get(this).linked();
+        if (!linked && !store.offline()) {
             startActivity(new Intent(this, LinkActivity.class));
             finish();
             return;
@@ -73,17 +82,32 @@ public final class LibraryActivity extends Activity {
         bar.setPadding(pad, pad, pad, pad / 2);
         TextView title = Ui.text(this, "LightLib", 24, true);
         bar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        syncButton = Ui.button(this, getString(R.string.library_sync), new Runnable() {
+        if (linked) {
+            syncButton = Ui.button(this, getString(R.string.library_sync), new Runnable() {
+                @Override
+                public void run() {
+                    sync();
+                }
+            });
+            bar.addView(syncButton);
+        }
+        Button usb = Ui.button(this, getString(R.string.library_usb), new Runnable() {
             @Override
             public void run() {
-                sync();
+                takeUsb(true);
             }
         });
-        bar.addView(syncButton);
-        Button out = Ui.button(this, getString(R.string.library_sign_out), new Runnable() {
+        LinearLayout.LayoutParams usbLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        usbLp.leftMargin = linked ? pad : 0;
+        bar.addView(usb, usbLp);
+        Button out = Ui.button(this, getString(linked ? R.string.library_sign_out : R.string.library_link), new Runnable() {
             @Override
             public void run() {
-                signOut();
+                if (linked) {
+                    signOut();
+                } else {
+                    startActivity(new Intent(LibraryActivity.this, LinkActivity.class));
+                }
             }
         });
         LinearLayout.LayoutParams outLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -149,18 +173,27 @@ public final class LibraryActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (store == null) return;
-        if (!Account.get(this).linked()) {
-            startActivity(new Intent(this, LinkActivity.class));
-            finish();
+        if (Account.get(this).linked() != linked) {
+            // Linked or signed out elsewhere: the bar is another one.
+            recreate();
             return;
         }
-        showBooks(store.books());
-        long since = System.currentTimeMillis() - store.lastSync();
-        if (books.isEmpty() || since > 60_000) sync();
-        else showSynced();
+        showBooks();
+        if (linked) {
+            long since = System.currentTimeMillis() - store.lastSync();
+            if (books.isEmpty() || since > 60_000) sync();
+            else showSynced();
+        } else {
+            showSynced();
+        }
+        takeUsb(false);
     }
 
     private void showSynced() {
+        if (!linked) {
+            status.setText(books.isEmpty() ? getString(R.string.library_usb_empty) : "");
+            return;
+        }
         long last = store.lastSync();
         String when = last > 0 ? getString(R.string.library_synced,
                 DateFormat.getTimeFormat(this).format(new Date(last))) : "";
@@ -168,9 +201,13 @@ public final class LibraryActivity extends Activity {
         status.setText(books.isEmpty() ? (when.isEmpty() ? "" : when + "\n") + getString(R.string.library_empty) : when);
     }
 
-    private void showBooks(List<Remote.Book> fresh) {
+    private void showBooks() {
         books.clear();
-        for (Remote.Book b : fresh) {
+        inAccount.clear();
+        translated.clear();
+        for (Remote.Book b : store.usbBooks()) if (b.translated > 0) translated.add(b.md5);
+        if (linked) for (Remote.Book b : store.books()) inAccount.add(b.md5);
+        for (Remote.Book b : linked ? store.allBooks() : store.usbBooks()) {
             if (b.format == null || b.format.equalsIgnoreCase("epub")) books.add(b);
         }
         // What was read last first, then what came last.
@@ -183,7 +220,7 @@ public final class LibraryActivity extends Activity {
             }
         });
         adapter.notifyDataSetChanged();
-        if (books.isEmpty()) status.setText(R.string.library_empty);
+        if (books.isEmpty()) status.setText(linked ? R.string.library_empty : R.string.library_usb_empty);
         updatePageLabel();
     }
 
@@ -219,7 +256,7 @@ public final class LibraryActivity extends Activity {
                             return;
                         }
                         if (got != null) {
-                            showBooks(got);
+                            showBooks();
                             showSynced();
                             fetchCovers();
                         } else {
@@ -233,7 +270,9 @@ public final class LibraryActivity extends Activity {
 
     private void fetchCovers() {
         final List<Remote.Book> wanted = new ArrayList<>();
-        for (Remote.Book b : books) if (b.hasCover && !store.coverFile(b.md5).exists()) wanted.add(b);
+        for (Remote.Book b : books) {
+            if (inAccount.contains(b.md5) && b.hasCover && !store.coverFile(b.md5).exists()) wanted.add(b);
+        }
         if (wanted.isEmpty()) return;
         App.IO.execute(new Runnable() {
             @Override
@@ -270,6 +309,10 @@ public final class LibraryActivity extends Activity {
             startActivity(new Intent(this, ReaderActivity.class)
                     .putExtra(ReaderActivity.MD5, b.md5)
                     .putExtra(ReaderActivity.TITLE, b.title));
+            return;
+        }
+        if (!inAccount.contains(b.md5)) {
+            status.setText(R.string.library_usb_missing);
             return;
         }
         downloading.put(b.md5, getString(R.string.library_downloading, 0));
@@ -319,7 +362,18 @@ public final class LibraryActivity extends Activity {
                     @Override
                     public void run() {
                         file.delete();
-                        adapter.notifyDataSetChanged();
+                        // What came over USB goes with the file: a book only brought
+                        // that way leaves the list (nothing to fetch it back from), one
+                        // also on the account is fetched again as the account has it.
+                        if (!inAccount.contains(b.md5)) store.coverFile(b.md5).delete();
+                        List<Remote.Book> left = new ArrayList<>();
+                        for (Remote.Book u : store.usbBooks()) if (!u.md5.equals(b.md5)) left.add(u);
+                        try {
+                            store.saveUsbBooks(left);
+                        } catch (IOException ignored) {
+                            // The list stays; the book shows as missing.
+                        }
+                        showBooks();
                     }
                 }, null));
     }
@@ -352,10 +406,89 @@ public final class LibraryActivity extends Activity {
                 }, null));
     }
 
+    // --- USB -------------------------------------------------------------------
+
+    /** Takes in the packages copied over USB: the new ones by themselves, all there are when asked ([asked]). */
+    private void takeUsb(final boolean asked) {
+        if (importing) return;
+        importing = true;
+        App.IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                final UsbImport usb = new UsbImport(LibraryActivity.this);
+                final List<UsbImport.Source> todo = new ArrayList<>();
+                for (UsbImport.Source s : UsbImport.findAll()) if (asked || !usb.seen(s)) todo.add(s);
+                if (todo.isEmpty()) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            importing = false;
+                            if (asked) status.setText(R.string.library_usb_none);
+                        }
+                    });
+                    return;
+                }
+                String error = null;
+                int n = 0;
+                final List<File> zips = new ArrayList<>();
+                // The oldest first: a book in two packages keeps the newer file.
+                for (UsbImport.Source source : todo) {
+                    try {
+                        n += usb.take(source, new UsbImport.Progress() {
+                            @Override
+                            public void at(final int done, final int total) {
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        status.setText(getString(R.string.library_usb_taking, done, total));
+                                    }
+                                });
+                            }
+                        });
+                        if (source.zip) zips.add(source.file);
+                    } catch (UsbImport.NewerFormat e) {
+                        error = getString(R.string.library_usb_newer);
+                    } catch (IOException | RuntimeException e) {
+                        error = getString(R.string.library_usb_failed, String.valueOf(e.getMessage()));
+                    }
+                }
+                final String err = error;
+                final int brought = n;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        importing = false;
+                        covers.clear();
+                        showBooks();
+                        status.setText(err != null ? err : getString(R.string.library_usb_done, brought));
+                        if (!zips.isEmpty()) offerToDelete(zips);
+                    }
+                });
+            }
+        });
+    }
+
+    private void offerToDelete(final List<File> zips) {
+        String names = zips.size() == 1 ? zips.get(0).getName() : getString(R.string.library_usb_zips, zips.size());
+        Ui.dialog(this, null, getString(R.string.library_usb_delete_zip, names),
+                java.util.Arrays.asList(getString(R.string.library_usb_delete), getString(R.string.library_usb_keep)),
+                java.util.Arrays.<Runnable>asList(new Runnable() {
+                    @Override
+                    public void run() {
+                        // A card the system will not let this app write to keeps them.
+                        for (File zip : zips) zip.delete();
+                    }
+                }, null));
+    }
+
     // --- a screen at a time ---------------------------------------------------
 
+    /** Rows wholly on the screen (a row cut off at the foot is the next screen's). */
     private int perScreen() {
-        return Math.max(1, list.getLastVisiblePosition() - list.getFirstVisiblePosition());
+        int n = list.getLastVisiblePosition() - list.getFirstVisiblePosition() + 1;
+        View last = list.getChildAt(list.getChildCount() - 1);
+        if (last != null && last.getBottom() > list.getHeight()) n--;
+        return Math.max(1, n);
     }
 
     private void turn(int dir) {
@@ -479,6 +612,9 @@ public final class LibraryActivity extends Activity {
             String dl = downloading.get(b.md5);
             if (dl != null) s.append(dl);
             else s.append(getString(store.bookFile(b.md5).exists() ? R.string.library_downloaded : R.string.library_not_downloaded));
+            if (translated.contains(b.md5) && store.bookFile(b.md5).exists()) {
+                s.append(" · ").append(getString(R.string.library_translated));
+            }
             if (r.completed) s.append(" · ").append(getString(R.string.library_finished));
             else if (r.fraction > 0) s.append(" · ").append(getString(R.string.library_progress, Math.round(r.fraction * 100)));
             state.setText(s);
