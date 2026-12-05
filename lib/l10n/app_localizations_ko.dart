@@ -1897,6 +1897,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncSignOut => '로그아웃';
 
   @override
+  String get syncLinkDevice => '전자잉크 리더 연결';
+
+  @override
+  String get syncLinkDeviceCode =>
+      '10분 안에 LightLib E-ink에 이 코드를 입력하세요. 한 번만 쓸 수 있고, 그 기기는 이후 이 계정으로 계속 로그인됩니다.';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return '코드를 만들지 못했습니다: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return '$email(으)로 로그인됨';
   }

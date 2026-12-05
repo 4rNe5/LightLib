@@ -117,6 +117,10 @@ class SyncService extends ChangeNotifier {
   SyncService._();
   static final SyncService instance = SyncService._();
 
+  /// A service of a test's own (which overrides what it needs).
+  @visibleForTesting
+  SyncService.forTest();
+
   final AppLogger _logger = AppLogger();
   bool _ready = false;
   bool _auto = true;
@@ -241,6 +245,24 @@ class SyncService extends ChangeNotifier {
           : SyncConfig.androidRedirect,
       authScreenLaunchMode:
           kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+    );
+  }
+
+  /// A one-time code that links the e-ink reader (eink/) to this account
+  /// for ten minutes: the project's device-link function makes it for the
+  /// account signed in here, owners only, and gives that device a session
+  /// of its own when it is entered there.
+  Future<({String code, DateTime expires})> deviceLinkCode() async {
+    if (!signedIn) throw StateError('Not signed in');
+    final answer = await Supabase.instance.client.functions
+        .invoke('device-link', body: const {'action': 'issue'});
+    final data = answer.data;
+    if (data is! Map || data['code'] is! String) {
+      throw StateError('No code (${answer.status})');
+    }
+    return (
+      code: data['code'] as String,
+      expires: DateTime.parse(data['expires_at'] as String).toLocal(),
     );
   }
 

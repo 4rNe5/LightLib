@@ -1972,6 +1972,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSignOut => 'Abmelden';
 
   @override
+  String get syncLinkDevice => 'E-Ink-Reader verbinden';
+
+  @override
+  String get syncLinkDeviceCode =>
+      'Gib diesen Code innerhalb von 10 Minuten in LightLib E-ink ein. Er gilt einmal; das Gerät bleibt danach mit diesem Konto angemeldet.';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return 'Code konnte nicht erstellt werden: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return 'Angemeldet als $email';
   }

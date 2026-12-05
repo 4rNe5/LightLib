@@ -2696,6 +2696,23 @@
   "@syncSignOut": {
     "description": "Settings: button that signs out of sync"
   },
+  "syncLinkDevice": "Link an e-ink reader",
+  "@syncLinkDevice": {
+    "description": "Settings, sync: button and dialog title that make a one-time code linking the e-ink reader app to this account"
+  },
+  "syncLinkDeviceCode": "Enter this code in LightLib E-ink within 10 minutes. It works once, and that device then stays signed in to this account.",
+  "@syncLinkDeviceCode": {
+    "description": "Under the code in the link dialog"
+  },
+  "syncLinkDeviceFailed": "Could not make a code: {error}",
+  "@syncLinkDeviceFailed": {
+    "description": "When no link code could be made",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "syncSignedInAs": "Signed in as {email}",
   "@syncSignedInAs": {
     "description": "Settings: the account sync uses",

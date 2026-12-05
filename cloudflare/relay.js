@@ -5,11 +5,12 @@
 // the key, the session's token, a Range, the body - and the answer back.
 //
 // It passes on to that one project only, the three services the app
-// uses, and only what a page of this site itself sends.
+// uses and the one function it calls (device-link: a code that links the
+// e-ink reader), and only what a page of this site itself sends.
 
 export const project = 'https://ggagbhdqdrmomrednwfx.supabase.co'
 export const prefix = '/sb'
-const services = /^\/(auth|rest|storage)\/v1\//
+const services = /^\/((auth|rest|storage)\/v1\/|functions\/v1\/device-link$)/
 // Not the project's business, or set again by whoever sends the request on.
 // (The body's length stays: the project's storage is told how long a book is.)
 const dropped = ['host', 'cookie', 'origin', 'referer', 'connection']

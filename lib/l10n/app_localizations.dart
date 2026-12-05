@@ -3526,6 +3526,24 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get syncSignOut;
 
+  /// Settings, sync: button and dialog title that make a one-time code linking the e-ink reader app to this account
+  ///
+  /// In en, this message translates to:
+  /// **'Link an e-ink reader'**
+  String get syncLinkDevice;
+
+  /// Under the code in the link dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this code in LightLib E-ink within 10 minutes. It works once, and that device then stays signed in to this account.'**
+  String get syncLinkDeviceCode;
+
+  /// When no link code could be made
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make a code: {error}'**
+  String syncLinkDeviceFailed(String error);
+
   /// Settings: the account sync uses
   ///
   /// In en, this message translates to:

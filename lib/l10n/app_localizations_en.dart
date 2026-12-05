@@ -1950,6 +1950,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncSignOut => 'Sign out';
 
   @override
+  String get syncLinkDevice => 'Link an e-ink reader';
+
+  @override
+  String get syncLinkDeviceCode =>
+      'Enter this code in LightLib E-ink within 10 minutes. It works once, and that device then stays signed in to this account.';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return 'Could not make a code: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return 'Signed in as $email';
   }

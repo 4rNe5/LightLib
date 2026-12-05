@@ -1895,6 +1895,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncSignOut => 'ログアウト';
 
   @override
+  String get syncLinkDevice => '電子ペーパー端末を連携';
+
+  @override
+  String get syncLinkDeviceCode =>
+      '10分以内にLightLib E-inkでこのコードを入力してください。一度だけ使え、その端末はこのアカウントでログインしたままになります。';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return 'コードを作成できませんでした: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return '$email でログイン中';
   }

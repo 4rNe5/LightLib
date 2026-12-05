@@ -56,6 +56,51 @@ class _SyncSectionState extends State<SyncSection> {
     if (sure == true) await _sync.answerHeld(HeldDeletes.deleteThere);
   }
 
+  /// Makes a link code and shows it, large, for typing on the e-ink
+  /// reader.
+  Future<void> _linkDevice(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final link = await _sync.deviceLinkCode();
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.syncLinkDevice),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(
+                link.code,
+                key: const ValueKey('syncLinkCode'),
+                style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 3,
+                    fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.syncLinkDeviceCode),
+              const SizedBox(height: 6),
+              Text('~ ${_time(link.expires)}',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.close),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.syncLinkDeviceFailed('$e'))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -108,6 +153,12 @@ class _SyncSectionState extends State<SyncSection> {
                         : const Icon(Icons.sync),
                     label:
                         Text(_sync.running ? l10n.syncRunning : l10n.syncNow),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('syncLinkDevice'),
+                    onPressed: () => _linkDevice(context),
+                    icon: const Icon(Icons.tablet_android_outlined),
+                    label: Text(l10n.syncLinkDevice),
                   ),
                   TextButton(
                     onPressed: _sync.signOut,
