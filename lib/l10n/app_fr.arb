@@ -784,5 +784,20 @@
   "settingsCatStorage": "Stockage et synchronisation",
   "settingsCatApp": "Application",
   "settingsReaderDefaults": "Réglages par défaut du lecteur",
-  "settingsReaderDefaultsHint": "Les mêmes réglages que « Aa » dans le lecteur : ce qui est modifié ici vaut pour tous les livres."
+  "settingsReaderDefaultsHint": "Les mêmes réglages que « Aa » dans le lecteur : ce qui est modifié ici vaut pour tous les livres.",
+  "webEinkTitle": "Liseuse à encre électronique (USB)",
+  "webEinkHint": "Pour une liseuse sans réseau. 1. Choisissez des livres et créez un zip. 2. Branchez la liseuse en USB et copiez le zip tel quel à la racine de son stockage (ou dans Download). 3. Dans LightLib E-ink, touchez « Depuis l'USB ». Ce que vous lisez sur la liseuse y reste.",
+  "webEinkReading": "Livres en cours",
+  "webEinkAll": "Tous",
+  "webEinkNone": "Aucun",
+  "webEinkSelected": "Livres : {count} · {size}",
+  "webEinkTranslated": "Version traduite s’il y en a une",
+  "webEinkTranslatedHint": "Les livres traduits sur votre compte partent traduits (les paragraphes non traduits restent en original).",
+  "webEinkParagraphs": "traduits : {count} paragraphes",
+  "webEinkMake": "Créer le zip",
+  "webEinkMaking": "Récupération des livres {done}/{total}",
+  "webEinkDone": "{name} est enregistré. Copiez-le tel quel sur la liseuse.",
+  "webEinkFailed": "Impossible de créer le zip : {error}",
+  "webEinkEmpty": "Aucun livre du compte ici pour l'instant. Synchronisez d'abord.",
+  "webEinkSignIn": "Connectez-vous d'abord dans Synchronisation."
 }

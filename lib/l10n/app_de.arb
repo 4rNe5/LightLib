@@ -784,5 +784,20 @@
   "settingsCatStorage": "Speicher & Sync",
   "settingsCatApp": "App",
   "settingsReaderDefaults": "Standardeinstellungen des Readers",
-  "settingsReaderDefaultsHint": "Dieselben Einstellungen wie „Aa“ im Reader: Was hier geändert wird, gilt für jedes Buch."
+  "settingsReaderDefaultsHint": "Dieselben Einstellungen wie „Aa“ im Reader: Was hier geändert wird, gilt für jedes Buch.",
+  "webEinkTitle": "E-Ink-Reader (USB)",
+  "webEinkHint": "Für einen E-Ink-Reader ohne Netzwerk. 1. Bücher wählen und ein Zip erstellen. 2. Den Reader per USB verbinden und das Zip unverändert ganz oben in seinen Speicher (oder in den Download-Ordner) kopieren. 3. In LightLib E-ink auf „Von USB“ tippen. Was auf dem Reader gelesen wird, bleibt dort.",
+  "webEinkReading": "Bücher, die gelesen werden",
+  "webEinkAll": "Alle",
+  "webEinkNone": "Keine",
+  "webEinkSelected": "Bücher: {count} · {size}",
+  "webEinkTranslated": "Übersetzte Fassung, wenn vorhanden",
+  "webEinkTranslatedHint": "Bücher mit Übersetzungen im Konto kommen übersetzt (nicht übersetzte Absätze bleiben im Original).",
+  "webEinkParagraphs": "übersetzt: {count} Absätze",
+  "webEinkMake": "Zip erstellen",
+  "webEinkMaking": "Bücher werden geladen {done}/{total}",
+  "webEinkDone": "{name} ist gespeichert. Unverändert auf den Reader kopieren.",
+  "webEinkFailed": "Zip konnte nicht erstellt werden: {error}",
+  "webEinkEmpty": "Noch keine Bücher des Kontos hier. Zuerst synchronisieren.",
+  "webEinkSignIn": "Zuerst unter Synchronisierung anmelden."
 }

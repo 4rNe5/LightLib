@@ -2736,4 +2736,62 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsReaderDefaultsHint =>
       'Les mêmes réglages que « Aa » dans le lecteur : ce qui est modifié ici vaut pour tous les livres.';
+
+  @override
+  String get webEinkTitle => 'Liseuse à encre électronique (USB)';
+
+  @override
+  String get webEinkHint =>
+      'Pour une liseuse sans réseau. 1. Choisissez des livres et créez un zip. 2. Branchez la liseuse en USB et copiez le zip tel quel à la racine de son stockage (ou dans Download). 3. Dans LightLib E-ink, touchez « Depuis l\'USB ». Ce que vous lisez sur la liseuse y reste.';
+
+  @override
+  String get webEinkReading => 'Livres en cours';
+
+  @override
+  String get webEinkAll => 'Tous';
+
+  @override
+  String get webEinkNone => 'Aucun';
+
+  @override
+  String webEinkSelected(int count, String size) {
+    return 'Livres : $count · $size';
+  }
+
+  @override
+  String get webEinkTranslated => 'Version traduite s’il y en a une';
+
+  @override
+  String get webEinkTranslatedHint =>
+      'Les livres traduits sur votre compte partent traduits (les paragraphes non traduits restent en original).';
+
+  @override
+  String webEinkParagraphs(int count) {
+    return 'traduits : $count paragraphes';
+  }
+
+  @override
+  String get webEinkMake => 'Créer le zip';
+
+  @override
+  String webEinkMaking(int done, int total) {
+    return 'Récupération des livres $done/$total';
+  }
+
+  @override
+  String webEinkDone(String name) {
+    return '$name est enregistré. Copiez-le tel quel sur la liseuse.';
+  }
+
+  @override
+  String webEinkFailed(String error) {
+    return 'Impossible de créer le zip : $error';
+  }
+
+  @override
+  String get webEinkEmpty =>
+      'Aucun livre du compte ici pour l\'instant. Synchronisez d\'abord.';
+
+  @override
+  String get webEinkSignIn => 'Connectez-vous d\'abord dans Synchronisation.';
 }

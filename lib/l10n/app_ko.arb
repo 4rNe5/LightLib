@@ -778,5 +778,20 @@
   "settingsCatStorage": "저장·동기화",
   "settingsCatApp": "앱 정보",
   "settingsReaderDefaults": "뷰어 기본 설정",
-  "settingsReaderDefaultsHint": "뷰어의 Aa 설정과 같은 값입니다. 여기서 바꾸면 모든 책이 그렇게 열립니다."
+  "settingsReaderDefaultsHint": "뷰어의 Aa 설정과 같은 값입니다. 여기서 바꾸면 모든 책이 그렇게 열립니다.",
+  "webEinkTitle": "전자잉크 리더 (USB)",
+  "webEinkHint": "네트워크가 없는 전자잉크 리더용입니다. 1. 책을 골라 zip을 만듭니다. 2. 리더를 USB로 연결해 저장소 맨 위(또는 Download 폴더)에 zip 파일을 그대로 복사합니다. 3. LightLib E-ink에서 'USB에서 가져오기'를 누릅니다. 리더에서 읽은 위치는 리더에만 남습니다.",
+  "webEinkReading": "읽는 중인 책",
+  "webEinkAll": "모두",
+  "webEinkNone": "모두 해제",
+  "webEinkSelected": "{count}권 · {size}",
+  "webEinkTranslated": "번역본이 있으면 번역본으로",
+  "webEinkTranslatedHint": "계정에 번역이 있는 책은 번역본으로 넣습니다 (번역 안 된 문단은 원문 그대로).",
+  "webEinkParagraphs": "번역 {count}문단",
+  "webEinkMake": "zip 만들기",
+  "webEinkMaking": "책 받는 중 {done}/{total}",
+  "webEinkDone": "{name}을 저장했습니다. 리더에 그대로 복사하세요.",
+  "webEinkFailed": "zip을 만들지 못했습니다: {error}",
+  "webEinkEmpty": "아직 계정의 책 목록이 없습니다. 먼저 동기화하세요.",
+  "webEinkSignIn": "먼저 동기화에서 로그인하세요."
 }

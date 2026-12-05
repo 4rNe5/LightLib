@@ -2728,4 +2728,62 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsReaderDefaultsHint =>
       'Dieselben Einstellungen wie „Aa“ im Reader: Was hier geändert wird, gilt für jedes Buch.';
+
+  @override
+  String get webEinkTitle => 'E-Ink-Reader (USB)';
+
+  @override
+  String get webEinkHint =>
+      'Für einen E-Ink-Reader ohne Netzwerk. 1. Bücher wählen und ein Zip erstellen. 2. Den Reader per USB verbinden und das Zip unverändert ganz oben in seinen Speicher (oder in den Download-Ordner) kopieren. 3. In LightLib E-ink auf „Von USB“ tippen. Was auf dem Reader gelesen wird, bleibt dort.';
+
+  @override
+  String get webEinkReading => 'Bücher, die gelesen werden';
+
+  @override
+  String get webEinkAll => 'Alle';
+
+  @override
+  String get webEinkNone => 'Keine';
+
+  @override
+  String webEinkSelected(int count, String size) {
+    return 'Bücher: $count · $size';
+  }
+
+  @override
+  String get webEinkTranslated => 'Übersetzte Fassung, wenn vorhanden';
+
+  @override
+  String get webEinkTranslatedHint =>
+      'Bücher mit Übersetzungen im Konto kommen übersetzt (nicht übersetzte Absätze bleiben im Original).';
+
+  @override
+  String webEinkParagraphs(int count) {
+    return 'übersetzt: $count Absätze';
+  }
+
+  @override
+  String get webEinkMake => 'Zip erstellen';
+
+  @override
+  String webEinkMaking(int done, int total) {
+    return 'Bücher werden geladen $done/$total';
+  }
+
+  @override
+  String webEinkDone(String name) {
+    return '$name ist gespeichert. Unverändert auf den Reader kopieren.';
+  }
+
+  @override
+  String webEinkFailed(String error) {
+    return 'Zip konnte nicht erstellt werden: $error';
+  }
+
+  @override
+  String get webEinkEmpty =>
+      'Noch keine Bücher des Kontos hier. Zuerst synchronisieren.';
+
+  @override
+  String get webEinkSignIn => 'Zuerst unter Synchronisierung anmelden.';
 }

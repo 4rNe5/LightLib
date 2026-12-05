@@ -2704,4 +2704,61 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsReaderDefaultsHint =>
       'The same settings as Aa in the reader: what is changed here is how every book opens.';
+
+  @override
+  String get webEinkTitle => 'E-ink reader (USB)';
+
+  @override
+  String get webEinkHint =>
+      'For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.';
+
+  @override
+  String get webEinkReading => 'Books being read';
+
+  @override
+  String get webEinkAll => 'All';
+
+  @override
+  String get webEinkNone => 'None';
+
+  @override
+  String webEinkSelected(int count, String size) {
+    return 'Books: $count · $size';
+  }
+
+  @override
+  String get webEinkTranslated => 'Translated copy where there is one';
+
+  @override
+  String get webEinkTranslatedHint =>
+      'Books translated on your account go translated (untranslated paragraphs stay in the original).';
+
+  @override
+  String webEinkParagraphs(int count) {
+    return 'translated: $count paragraphs';
+  }
+
+  @override
+  String get webEinkMake => 'Make zip';
+
+  @override
+  String webEinkMaking(int done, int total) {
+    return 'Fetching books $done/$total';
+  }
+
+  @override
+  String webEinkDone(String name) {
+    return '$name is saved. Copy it to the reader as it is.';
+  }
+
+  @override
+  String webEinkFailed(String error) {
+    return 'Could not make the zip: $error';
+  }
+
+  @override
+  String get webEinkEmpty => 'The account has no books here yet. Sync first.';
+
+  @override
+  String get webEinkSignIn => 'Sign in under Sync first.';
 }

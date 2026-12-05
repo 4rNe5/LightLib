@@ -22,4 +22,8 @@ class Browser {
   /// Bytes this site keeps in the browser (books, covers, translations),
   /// or null when the browser does not say.
   static Future<int?> storageUsed() => impl.storageUsed();
+
+  /// Hands [bytes] to the browser as a download called [name].
+  static void save(String name, Uint8List bytes, String mimeType) =>
+      impl.save(name, bytes, mimeType);
 }
