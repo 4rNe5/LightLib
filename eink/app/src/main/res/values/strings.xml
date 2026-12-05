@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LightLib E-ink</string>
+
+    <string name="link_title">계정 연결</string>
+    <string name="link_body">휴대폰이나 웹의 LightLib에서 설정 → 동기화 → \'전자잉크 리더 연결\'을 누르면 8자리 코드가 나옵니다. 10분 안에 아래에 입력하세요.</string>
+    <string name="link_hint">코드 (예: K7QM-2XPA)</string>
+    <string name="link_button">연결</string>
+    <string name="link_working">연결하는 중…</string>
+    <string name="link_bad_code">코드가 맞지 않거나 10분이 지났습니다. 새 코드를 받아 다시 입력하세요.</string>
+    <string name="link_too_many">잘못된 코드가 너무 많이 들어왔습니다. 15분 뒤에 다시 하세요.</string>
+    <string name="link_failed">연결하지 못했습니다: %1$s</string>
+    <string name="link_clock">기기 시계가 틀리면 보안 연결이 실패합니다. 날짜와 시간을 확인하세요.</string>
+
+    <string name="library_empty">계정에 책이 없습니다. 휴대폰이나 웹에서 책을 올리면 여기에 나옵니다.</string>
+    <string name="library_sync">동기화</string>
+    <string name="library_syncing">동기화 중…</string>
+    <string name="library_synced">%1$s 동기화함</string>
+    <string name="library_offline">서버에 연결하지 못했습니다. 받아 둔 책만 열 수 있습니다. (%1$s)</string>
+    <string name="library_sign_out">연결 해제</string>
+    <string name="library_sign_out_confirm">이 기기의 계정 연결을 끊습니다. 받아 둔 책과 읽은 위치는 이 기기에 남습니다.</string>
+    <string name="library_downloaded">받음</string>
+    <string name="library_not_downloaded">받기 전</string>
+    <string name="library_downloading">받는 중 %1$d%%</string>
+    <string name="library_download_failed">받지 못했습니다: %1$s</string>
+    <string name="library_progress">%1$d%%</string>
+    <string name="library_finished">완독</string>
+    <string name="library_remove_local">이 기기에서 지우기</string>
+    <string name="library_page">%1$d / %2$d</string>
+    <string name="library_prev">이전</string>
+    <string name="library_next">다음</string>
+
+    <string name="reader_toc">목차</string>
+    <string name="reader_smaller">가-</string>
+    <string name="reader_larger">가+</string>
+    <string name="reader_spacing">줄 간격</string>
+    <string name="reader_margins">여백</string>
+    <string name="reader_ruby">후리가나</string>
+    <string name="reader_back">서재</string>
+    <string name="reader_page">%1$d / %2$d</string>
+    <string name="reader_open_failed">책을 열지 못했습니다: %1$s</string>
+    <string name="reader_loading">여는 중…</string>
+    <string name="reader_newer">다른 기기에서 더 읽은 위치로 옮겼습니다.</string>
+
+    <string name="ok">확인</string>
+    <string name="cancel">취소</string>
+</resources>
