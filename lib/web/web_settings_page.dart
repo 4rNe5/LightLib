@@ -20,6 +20,7 @@ import 'package:openlib/services/translation/translation_models.dart';
 import 'package:openlib/ui/components/gemini_engine_section.dart';
 import 'package:openlib/ui/components/sync_section.dart';
 import 'package:openlib/web/browser.dart';
+import 'package:openlib/web/web_eink_export.dart';
 import 'package:openlib/web/web_library.dart' show formatBytes;
 
 /// Opens the settings the way the window calls for.
@@ -42,7 +43,7 @@ Future<void> showWebSettings(BuildContext context) {
   );
 }
 
-enum _Section { sync, translation, gemini, storage }
+enum _Section { sync, translation, gemini, eink, storage }
 
 class WebSettingsPage extends StatefulWidget {
   const WebSettingsPage({super.key, this.dialog = false});
@@ -92,6 +93,7 @@ class _WebSettingsPageState extends State<WebSettingsPage> {
         _Section.sync => l10n.syncTitle,
         _Section.translation => l10n.webSectionTranslation,
         _Section.gemini => l10n.translationEngine,
+        _Section.eink => l10n.webEinkTitle,
         _Section.storage => l10n.webStorage,
       };
 
@@ -99,6 +101,7 @@ class _WebSettingsPageState extends State<WebSettingsPage> {
         _Section.sync => Icons.sync,
         _Section.translation => Icons.translate,
         _Section.gemini => Icons.auto_awesome_outlined,
+        _Section.eink => Icons.usb,
         _Section.storage => Icons.storage_outlined,
       };
 
@@ -140,6 +143,8 @@ class _WebSettingsPageState extends State<WebSettingsPage> {
         );
       case _Section.gemini:
         return GeminiEngineSection(onEngineChanged: () {});
+      case _Section.eink:
+        return WebEinkExport(translateTo: _target, lightNovel: _lightNovel);
       case _Section.storage:
         return const _Storage();
     }

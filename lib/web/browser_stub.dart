@@ -12,3 +12,6 @@ VoidCallback onFilesDropped(void Function(List<DroppedFile> files) onDrop) =>
     () {};
 
 Future<int?> storageUsed() async => null;
+
+void save(String name, Uint8List bytes, String mimeType) =>
+    throw UnsupportedError('saving a file needs a browser');

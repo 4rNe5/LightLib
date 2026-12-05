@@ -1,0 +1,85 @@
+// LightLib E-ink: the library and reader of LightLib for Android 4.4
+// (API 19) e-ink readers. Java and the platform's own views only: the
+// main app's Flutter needs API 21.
+plugins {
+    id "com.android.application"
+}
+
+def keyProps = new Properties()
+def keyFile = rootProject.file("../android/key.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace "dev.arne5.lightlib.eink"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "dev.arne5.lightlib.eink"
+        minSdk 19
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv("EINK_VERSION_CODE") ?: "1")
+        versionName System.getenv("EINK_VERSION_NAME") ?: "0.1.0"
+        ndk {
+            // E-ink readers of the 4.4 years are 32-bit ARM; x86 for the emulator.
+            abiFilters "armeabi-v7a", "x86"
+        }
+        // Classic multidex is 4.4's only kind; with shrinking it is not needed.
+        multiDexEnabled false
+    }
+
+    signingConfigs {
+        release {
+            if (keyProps["storeFile"]) {
+                storeFile rootProject.file("../android/app/" + keyProps["storeFile"])
+                storePassword keyProps["storePassword"]
+                keyAlias keyProps["keyAlias"]
+                keyPassword keyProps["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            signingConfig keyProps["storeFile"] ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        // targetSdk is the newest for the build tools; the devices are 4.4.
+        disable "ExpiredTargetSdkVersion", "OldTargetApi", "GradleDependency", "NewerVersionAvailable"
+        abortOnError false
+    }
+
+    packaging {
+        resources {
+            excludes += ["META-INF/*.kotlin_module", "META-INF/versions/**"]
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+        unitTests.all {
+            // More books for FoliateParityTest: -Dparity.dir=DIR.
+            systemProperty "parity.dir", System.getProperty("parity.dir") ?: ""
+        }
+    }
+}
+
+dependencies {
+    // The last OkHttp for Android 4.x; TLS 1.2/1.3 and today's ciphers from Conscrypt.
+    implementation "com.squareup.okhttp3:okhttp:3.12.13"
+    implementation "org.conscrypt:conscrypt-android:2.5.2"
+
+    testImplementation "junit:junit:4.13.2"
+    // The pull parser Android has built in, for the JVM tests.
+    testImplementation "net.sf.kxml:kxml2:2.3.0"
+    testImplementation "org.json:json:20240303"
+}

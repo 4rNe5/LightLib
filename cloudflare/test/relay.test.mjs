@@ -73,6 +73,19 @@ test('signing in with a Google token, and the project\'s refusals, pass as they 
   assert.equal(await res.text(), '{"error":"invalid_grant"}')
 })
 
+test('the device-link function is reached, and no other', async () => {
+  const { asked, send } = recorder()
+  const res = await relay(new Request(site + '/sb/functions/v1/device-link', {
+    method: 'POST', headers: { ...own, 'content-type': 'application/json' }, body: '{"action":"issue"}',
+  }), { send })
+  assert.equal(res.status, 200)
+  assert.equal(asked[0].url, project + '/functions/v1/device-link')
+  for (const path of ['/sb/functions/v1/device-link/x', '/sb/functions/v1/device-linker', '/sb/functions/v1/other']) {
+    assert.equal((await relay(new Request(site + path, { headers: own }), { send })).status, 404, path)
+  }
+  assert.equal(asked.length, 1)
+})
+
 test('nothing but the project\'s three services is reached', async () => {
   const { asked, send } = recorder()
   for (const path of ['/sb', '/sb/', '/sb/functions/v1/x', '/sb/realtime/v1/websocket', '/sb/rest/v2/x', '/sb/auth/v1', '/sb//evil.example/rest/v1/x', '/sb/../rest/v1/x', '/other/rest/v1/books', '/sbrest/v1/books']) {

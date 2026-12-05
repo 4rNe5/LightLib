@@ -1897,6 +1897,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncSignOut => '로그아웃';
 
   @override
+  String get syncLinkDevice => '전자잉크 리더 연결';
+
+  @override
+  String get syncLinkDeviceCode =>
+      '10분 안에 LightLib E-ink에 이 코드를 입력하세요. 한 번만 쓸 수 있고, 그 기기는 이후 이 계정으로 계속 로그인됩니다.';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return '코드를 만들지 못했습니다: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return '$email(으)로 로그인됨';
   }
@@ -2626,4 +2638,61 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get settingsReaderDefaultsHint =>
       '뷰어의 Aa 설정과 같은 값입니다. 여기서 바꾸면 모든 책이 그렇게 열립니다.';
+
+  @override
+  String get webEinkTitle => '전자잉크 리더 (USB)';
+
+  @override
+  String get webEinkHint =>
+      '네트워크가 없는 전자잉크 리더용입니다. 1. 책을 골라 zip을 만듭니다. 2. 리더를 USB로 연결해 저장소 맨 위(또는 Download 폴더)에 zip 파일을 그대로 복사합니다. 3. LightLib E-ink에서 \'USB에서 가져오기\'를 누릅니다. 리더에서 읽은 위치는 리더에만 남습니다.';
+
+  @override
+  String get webEinkReading => '읽는 중인 책';
+
+  @override
+  String get webEinkAll => '모두';
+
+  @override
+  String get webEinkNone => '모두 해제';
+
+  @override
+  String webEinkSelected(int count, String size) {
+    return '$count권 · $size';
+  }
+
+  @override
+  String get webEinkTranslated => '번역본이 있으면 번역본으로';
+
+  @override
+  String get webEinkTranslatedHint =>
+      '계정에 번역이 있는 책은 번역본으로 넣습니다 (번역 안 된 문단은 원문 그대로).';
+
+  @override
+  String webEinkParagraphs(int count) {
+    return '번역 $count문단';
+  }
+
+  @override
+  String get webEinkMake => 'zip 만들기';
+
+  @override
+  String webEinkMaking(int done, int total) {
+    return '책 받는 중 $done/$total';
+  }
+
+  @override
+  String webEinkDone(String name) {
+    return '$name을 저장했습니다. 리더에 그대로 복사하세요.';
+  }
+
+  @override
+  String webEinkFailed(String error) {
+    return 'zip을 만들지 못했습니다: $error';
+  }
+
+  @override
+  String get webEinkEmpty => '아직 계정의 책 목록이 없습니다. 먼저 동기화하세요.';
+
+  @override
+  String get webEinkSignIn => '먼저 동기화에서 로그인하세요.';
 }

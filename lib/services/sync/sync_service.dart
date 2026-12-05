@@ -19,6 +19,7 @@ import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/database.dart';
 import 'package:openlib/services/epub_remote_cover.dart';
 import 'package:openlib/services/logger.dart';
+import 'package:openlib/services/sync/eink_package.dart' as eink;
 import 'package:openlib/services/sync/library_sync_local.dart';
 import 'package:openlib/services/sync/remote_library.dart';
 import 'package:openlib/services/sync/supabase_remote.dart';
@@ -116,6 +117,10 @@ String? syncUnreadableText(AppLocalizations l10n, SyncReport report) {
 class SyncService extends ChangeNotifier {
   SyncService._();
   static final SyncService instance = SyncService._();
+
+  /// A service of a test's own (which overrides what it needs).
+  @visibleForTesting
+  SyncService.forTest();
 
   final AppLogger _logger = AppLogger();
   bool _ready = false;
@@ -244,6 +249,24 @@ class SyncService extends ChangeNotifier {
     );
   }
 
+  /// A one-time code that links the e-ink reader (eink/) to this account
+  /// for ten minutes: the project's device-link function makes it for the
+  /// account signed in here, owners only, and gives that device a session
+  /// of its own when it is entered there.
+  Future<({String code, DateTime expires})> deviceLinkCode() async {
+    if (!signedIn) throw StateError('Not signed in');
+    final answer = await Supabase.instance.client.functions
+        .invoke('device-link', body: const {'action': 'issue'});
+    final data = answer.data;
+    if (data is! Map || data['code'] is! String) {
+      throw StateError('No code (${answer.status})');
+    }
+    return (
+      code: data['code'] as String,
+      expires: DateTime.parse(data['expires_at'] as String).toLocal(),
+    );
+  }
+
   Future<void> signOut() async {
     if (!_ready) return;
     await Supabase.instance.client.auth.signOut();
@@ -328,6 +351,31 @@ class SyncService extends ChangeNotifier {
   Future<LocalBook?> fetchBook(RemoteBook book,
           {void Function(int received, int? total)? onProgress}) =>
       _engine().fetchBook(book, onProgress: onProgress);
+
+  /// A zip of [books] for the e-ink reader without a network
+  /// ([einkPackage]): their files - translated into [translateTo] where
+  /// the account has translations - covers and places on the account.
+  Future<Uint8List> einkPackage(List<RemoteBook> books,
+      {void Function(int done, int total)? onProgress,
+      String? translateTo,
+      String style = 'shared'}) {
+    if (!signedIn) throw StateError('Not signed in');
+    return eink.einkPackage(_remote(), books,
+        onProgress: onProgress, translateTo: translateTo, style: style);
+  }
+
+  /// How many paragraphs the account has translated into [lang], by
+  /// book's MD5 (the set [einkPackage] would use).
+  Future<Map<String, int>> translatedCounts(String lang, String style) async {
+    if (!signedIn) return const {};
+    final index = await _remote().translationIndex();
+    final out = <String, int>{};
+    for (final t in index) {
+      final set = eink.einkTranslationsFor(index, t.md5, lang, style);
+      if (set != null) out[t.md5] = set.count;
+    }
+    return out;
+  }
 
   /// The small cover the account keeps of the book [md5], or null.
   Future<Uint8List?> cover(String md5) async {

@@ -2696,6 +2696,23 @@
   "@syncSignOut": {
     "description": "Settings: button that signs out of sync"
   },
+  "syncLinkDevice": "Link an e-ink reader",
+  "@syncLinkDevice": {
+    "description": "Settings, sync: button and dialog title that make a one-time code linking the e-ink reader app to this account"
+  },
+  "syncLinkDeviceCode": "Enter this code in LightLib E-ink within 10 minutes. It works once, and that device then stays signed in to this account.",
+  "@syncLinkDeviceCode": {
+    "description": "Under the code in the link dialog"
+  },
+  "syncLinkDeviceFailed": "Could not make a code: {error}",
+  "@syncLinkDeviceFailed": {
+    "description": "When no link code could be made",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "syncSignedInAs": "Signed in as {email}",
   "@syncSignedInAs": {
     "description": "Settings: the account sync uses",
@@ -3794,5 +3811,96 @@
   "settingsReaderDefaultsHint": "The same settings as Aa in the reader: what is changed here is how every book opens.",
   "@settingsReaderDefaultsHint": {
     "description": "settingsReaderDefaultsHint"
+  },
+  "webEinkTitle": "E-ink reader (USB)",
+  "@webEinkTitle": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkHint": "For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.",
+  "@webEinkHint": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkReading": "Books being read",
+  "@webEinkReading": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkAll": "All",
+  "@webEinkAll": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkNone": "None",
+  "@webEinkNone": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkSelected": "Books: {count} · {size}",
+  "@webEinkSelected": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "webEinkTranslated": "Translated copy where there is one",
+  "@webEinkTranslated": {
+    "description": "Web settings: switch - books with translations go to the e-ink reader translated"
+  },
+  "webEinkTranslatedHint": "Books translated on your account go translated (untranslated paragraphs stay in the original).",
+  "@webEinkTranslatedHint": {
+    "description": "Web settings: what the e-ink translated-copy switch does"
+  },
+  "webEinkParagraphs": "translated: {count} paragraphs",
+  "@webEinkParagraphs": {
+    "description": "Web settings: how much of a book the account has translated",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "webEinkMake": "Make zip",
+  "@webEinkMake": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkMaking": "Fetching books {done}/{total}",
+  "@webEinkMaking": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "webEinkDone": "{name} is saved. Copy it to the reader as it is.",
+  "@webEinkDone": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "webEinkFailed": "Could not make the zip: {error}",
+  "@webEinkFailed": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "webEinkEmpty": "The account has no books here yet. Sync first.",
+  "@webEinkEmpty": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "webEinkSignIn": "Sign in under Sync first.",
+  "@webEinkSignIn": {
+    "description": "Web settings: making a zip of books for the e-ink reader without a network"
   }
 }

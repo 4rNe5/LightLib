@@ -1968,6 +1968,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get syncSignOut => 'Cerrar sesión';
 
   @override
+  String get syncLinkDevice => 'Vincular un lector de tinta electrónica';
+
+  @override
+  String get syncLinkDeviceCode =>
+      'Introduce este código en LightLib E-ink en los próximos 10 minutos. Sirve una vez y ese dispositivo seguirá conectado a esta cuenta.';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return 'No se pudo crear el código: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return 'Sesión iniciada como $email';
   }
@@ -2711,4 +2723,62 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get settingsReaderDefaultsHint =>
       'Los mismos ajustes que «Aa» en el lector: lo que cambies aquí se aplica a todos los libros.';
+
+  @override
+  String get webEinkTitle => 'Lector de tinta electrónica (USB)';
+
+  @override
+  String get webEinkHint =>
+      'Para un lector sin red. 1. Elige libros y crea un zip. 2. Conecta el lector por USB y copia el zip tal cual en la raíz de su almacenamiento (o en Download). 3. En LightLib E-ink, toca «Desde USB». Lo que leas en el lector se queda en el lector.';
+
+  @override
+  String get webEinkReading => 'Libros en lectura';
+
+  @override
+  String get webEinkAll => 'Todos';
+
+  @override
+  String get webEinkNone => 'Ninguno';
+
+  @override
+  String webEinkSelected(int count, String size) {
+    return 'Libros: $count · $size';
+  }
+
+  @override
+  String get webEinkTranslated => 'Versión traducida si la hay';
+
+  @override
+  String get webEinkTranslatedHint =>
+      'Los libros con traducciones en tu cuenta van traducidos (los párrafos sin traducir quedan en el original).';
+
+  @override
+  String webEinkParagraphs(int count) {
+    return 'traducidos: $count párrafos';
+  }
+
+  @override
+  String get webEinkMake => 'Crear zip';
+
+  @override
+  String webEinkMaking(int done, int total) {
+    return 'Obteniendo libros $done/$total';
+  }
+
+  @override
+  String webEinkDone(String name) {
+    return '$name guardado. Cópialo tal cual al lector.';
+  }
+
+  @override
+  String webEinkFailed(String error) {
+    return 'No se pudo crear el zip: $error';
+  }
+
+  @override
+  String get webEinkEmpty =>
+      'Aún no hay libros de la cuenta aquí. Sincroniza primero.';
+
+  @override
+  String get webEinkSignIn => 'Inicia sesión primero en Sincronización.';
 }

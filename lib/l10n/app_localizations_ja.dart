@@ -1895,6 +1895,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncSignOut => 'ログアウト';
 
   @override
+  String get syncLinkDevice => '電子ペーパー端末を連携';
+
+  @override
+  String get syncLinkDeviceCode =>
+      '10分以内にLightLib E-inkでこのコードを入力してください。一度だけ使え、その端末はこのアカウントでログインしたままになります。';
+
+  @override
+  String syncLinkDeviceFailed(String error) {
+    return 'コードを作成できませんでした: $error';
+  }
+
+  @override
   String syncSignedInAs(String email) {
     return '$email でログイン中';
   }
@@ -2621,4 +2633,60 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settingsReaderDefaultsHint =>
       'ビューアの「Aa」と同じ設定です。ここで変えると、すべての本がその設定で開きます。';
+
+  @override
+  String get webEinkTitle => '電子ペーパー端末（USB）';
+
+  @override
+  String get webEinkHint =>
+      'ネットワークのない電子ペーパー端末向けです。1. 本を選んでzipを作ります。2. 端末をUSBでつなぎ、ストレージの一番上（またはDownloadフォルダ）にzipをそのままコピーします。3. LightLib E-inkで「USBから取り込む」を押します。端末で読んだ位置は端末にだけ残ります。';
+
+  @override
+  String get webEinkReading => '読書中の本';
+
+  @override
+  String get webEinkAll => 'すべて';
+
+  @override
+  String get webEinkNone => '選択解除';
+
+  @override
+  String webEinkSelected(int count, String size) {
+    return '$count冊 · $size';
+  }
+
+  @override
+  String get webEinkTranslated => '翻訳があれば翻訳版で';
+
+  @override
+  String get webEinkTranslatedHint => 'アカウントに翻訳がある本は翻訳版で入れます(未翻訳の段落は原文のまま)。';
+
+  @override
+  String webEinkParagraphs(int count) {
+    return '翻訳 $count段落';
+  }
+
+  @override
+  String get webEinkMake => 'zipを作成';
+
+  @override
+  String webEinkMaking(int done, int total) {
+    return '本を取得中 $done/$total';
+  }
+
+  @override
+  String webEinkDone(String name) {
+    return '$nameを保存しました。端末にそのままコピーしてください。';
+  }
+
+  @override
+  String webEinkFailed(String error) {
+    return 'zipを作成できませんでした: $error';
+  }
+
+  @override
+  String get webEinkEmpty => 'アカウントの本の一覧がまだありません。先に同期してください。';
+
+  @override
+  String get webEinkSignIn => '先に同期でログインしてください。';
 }

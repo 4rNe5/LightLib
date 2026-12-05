@@ -76,3 +76,17 @@ Future<int?> storageUsed() async {
     return null;
   }
 }
+
+void save(String name, Uint8List bytes, String mimeType) {
+  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType));
+  final url = web.URL.createObjectURL(blob);
+  final a = web.HTMLAnchorElement()
+    ..href = url
+    ..download = name
+    ..style.display = 'none';
+  web.document.body?.append(a);
+  a.click();
+  a.remove();
+  // The download has its own copy once it starts.
+  Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
+}

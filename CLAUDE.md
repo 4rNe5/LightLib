@@ -191,6 +191,7 @@ debug key (only CI signs releases).
 | Translated EPUB export | `translated_epub.dart` |
 | Home-screen widgets | `android/app/src/main/kotlin/dev/arne5/lightlib/HomeWidgets.kt`, `res/layout/widget_*`; what they show is written by `lib/services/home_widgets.dart` (`widgetSnapshot`: the book read last, its percent) when the library's books change |
 | Pictures of the screens without a device | `tool/ui_shots/` (its README) |
+| E-ink app for Android 4.4 (Java, reading only) | `eink/` (its README): `epub/Cfi.java` (foliate's epubcfi.js ported, `FoliateParityTest` against foliate itself), `epub/Flow.java`, `render/Pager.java`, `net/` (Conscrypt TLS, link code), `data/Sync.java` (put_reading, newest wins). Without a network: a zip the web makes (`eink_package.dart`, `web_eink_export.dart` in the web's settings), copied over USB, taken in by `data/UsbImport.java` (one way; a book with translations on the account goes as its translated copy, `translated_epub_build.dart`). Linked by a code: `supabase/functions/device-link` (verify_jwt off; tables `device_links`, `device_link_failures`), button in `sync_section.dart` (`SyncService.deviceLinkCode`), relayed by `cloudflare/relay.js` too |
 | Hidden covers | `lib/services/hidden_covers.dart` |
 | Z-Library account (its download limit) | `lib/services/zlibrary_account.dart` (session = two cookies, in `zlibrary_session` in the private folder; not in backups or sync), `ZlibraryProvider.signIn` / `accountLimits` (`/eapi/user/login`, `/eapi/user/profile`) and `_AsAccount` (book pages, `/dl/`, `/eapi` only) in `search_manager.dart`; UI `components/zlibrary_account_sheet.dart`, browser sign-in `zlibrary_login_page.dart` |
 | Search | `lib/ui/search_page.dart` (field, suggestions: BOOK☆WALKER `suggest`, Google `hl=ja`, history; Korean → Japanese title via `original_title.dart`), filters in `components/search_filter_sheet.dart` (default Japanese + EPUB); results `results_page.dart` grouped by `search_results.dart` (series/volume from titles, best file per volume — only what the libraries returned); catalogs in `search_manager.dart` |
@@ -476,6 +477,15 @@ debug key (only CI signs releases).
   v1.7.2 `c5ae926`): no common commit with upstream, so what upstream
   added since is compared by content, and what is taken names its
   commit in a comment.
+- Android 4.4 (the e-ink app): Flutter dropped API 19 at 3.22, so `eink/` is
+  Java; 4.4 has TLS 1.2 off and the roots of 2013 (the project's chain is
+  Google Trust Services WE1 / GTS Root R4) - TLS is Conscrypt's with
+  Mozilla's roots in the app; and next to no Hangul (a stock 4.4 drew one
+  syllable of a whole screen), so every word uses the app's own font,
+  dialogs and toasts too. Checked on an API 19 emulator (software CPU:
+  `ANDROID_I_WANT_MY_TCG=yes`, `-accel off`); the container's proxy is
+  reached with `settings put global http_proxy 10.0.2.2:<port>`, and it
+  passes *.supabase.co's TLS through untouched.
 - Z-Library's id is not an MD5: nothing to hold a file's checksum against
   (`_isMd5`).
 - Z-Library's book page, signed in, shows the account's picture first,
