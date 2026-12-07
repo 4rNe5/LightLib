@@ -14,6 +14,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.File;
 import java.io.IOException;
@@ -284,7 +285,8 @@ public final class ReaderActivity extends Activity {
         Pager.Page p = pager.pages.get(page);
         double fraction = book.fraction(s, (page + 1) / (double) pager.pages.size());
         String foot = getString(R.string.reader_page, page + 1, pager.pages.size()) + "  ·  " + Math.round(fraction * 100) + "%";
-        view.show(book, p, foot);
+        int chapter = chapterAt(sectionAt);
+        view.show(book, p, chapter < 0 ? null : tocEntries().get(chapter).title, foot);
         boolean last = adjacentLinear(sectionAt, 1) < 0 && page == pager.pages.size() - 1;
         String cfi = flow.cfiAt(s.cfi, p.start);
         if (record || last) {
@@ -366,84 +368,117 @@ public final class ReaderActivity extends Activity {
 
     // --- the menu ---------------------------------------------------------------
 
+    private TextView menuSize;
+    private Button menuSpacing;
+    private Button menuMargins;
+    private Button menuRuby;
+
+    /**
+     * The panel over the page's top: back to the shelf, the title, the
+     * table of contents; under them how the page is set, each button
+     * saying what it is at now.
+     */
     private LinearLayout buildMenu() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(0xFFFFFFFF);
-        int pad = Ui.dp(this, 8);
+        box.setBackgroundColor(Ui.PAPER);
+        int pad = Ui.dp(this, 14);
         box.setPadding(pad, pad, pad, pad);
-        LinearLayout row1 = new LinearLayout(this);
-        LinearLayout row2 = new LinearLayout(this);
-        row1.addView(button(R.string.reader_back, new Runnable() {
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.addView(Ui.pill(this, "‹  " + getString(R.string.reader_back), false, new Runnable() {
             @Override
             public void run() {
                 finish();
             }
-        }), weight());
-        row1.addView(button(R.string.reader_toc, new Runnable() {
+        }));
+        String title = getIntent().getStringExtra(TITLE);
+        TextView name = Ui.oneLine(Ui.text(this, title == null ? "" : title, 17, true));
+        name.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        top.addView(name, Ui.weight(1));
+        top.addView(Ui.pill(this, getString(R.string.reader_toc), true, new Runnable() {
             @Override
             public void run() {
                 toc();
             }
-        }), weight());
-        row1.addView(button(R.string.reader_smaller, new Runnable() {
+        }));
+        box.addView(top);
+
+        // 글자 크기   [가−]  20  [가+]
+        LinearLayout size = new LinearLayout(this);
+        size.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        size.addView(Ui.note(this, getString(R.string.reader_size), 15), Ui.weight(1));
+        size.addView(Ui.pill(this, getString(R.string.reader_smaller), false, new Runnable() {
             @Override
             public void run() {
                 store.setFontSize(store.fontSize() - 2);
                 relayout();
             }
-        }), weight());
-        row1.addView(button(R.string.reader_larger, new Runnable() {
+        }));
+        menuSize = Ui.text(this, "", 18, true);
+        menuSize.setGravity(android.view.Gravity.CENTER);
+        size.addView(menuSize, new LinearLayout.LayoutParams(Ui.dp(this, 52), ViewGroup.LayoutParams.WRAP_CONTENT));
+        size.addView(Ui.pill(this, getString(R.string.reader_larger), false, new Runnable() {
             @Override
             public void run() {
                 store.setFontSize(store.fontSize() + 2);
                 relayout();
             }
-        }), weight());
-        row2.addView(button(R.string.reader_spacing, new Runnable() {
+        }));
+        box.addView(size, Ui.margins(Ui.fill(), this, 0, 14, 0, 0));
+
+        LinearLayout set = new LinearLayout(this);
+        menuSpacing = Ui.pill(this, "", false, new Runnable() {
             @Override
             public void run() {
                 int s = store.lineSpacing();
                 store.setLineSpacing(s >= 22 ? 15 : s + 2);
                 relayout();
             }
-        }), weight());
-        row2.addView(button(R.string.reader_margins, new Runnable() {
+        });
+        set.addView(menuSpacing, Ui.margins(Ui.weight(1), this, 0, 0, 4, 0));
+        menuMargins = Ui.pill(this, "", false, new Runnable() {
             @Override
             public void run() {
                 int m = store.margin();
                 store.setMargin(m >= 48 ? 12 : m + 12);
                 relayout();
             }
-        }), weight());
-        row2.addView(button(R.string.reader_ruby, new Runnable() {
+        });
+        set.addView(menuMargins, Ui.margins(Ui.weight(1), this, 4, 0, 4, 0));
+        menuRuby = Ui.pill(this, "", false, new Runnable() {
             @Override
             public void run() {
                 store.setRuby(!store.ruby());
                 relayout();
             }
-        }), weight());
-        box.addView(row1);
-        box.addView(row2);
+        });
+        set.addView(menuRuby, Ui.margins(Ui.weight(1), this, 4, 0, 0, 0));
+        box.addView(set, Ui.margins(Ui.fill(), this, 0, 10, 0, 0));
+        refreshMenu();
+
         View rule = new View(this);
-        rule.setBackgroundColor(0xFF000000);
-        box.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 2)));
-        return box;
+        rule.setBackgroundColor(Ui.INK);
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.addView(box);
+        outer.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 2)));
+        return outer;
     }
 
-    private LinearLayout.LayoutParams weight() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        int m = Ui.dp(this, 4);
-        lp.setMargins(m, m, m, m);
-        return lp;
-    }
-
-    private Button button(int text, final Runnable action) {
-        return Ui.button(this, getString(text), action);
+    /** Each setting's button says what it is at. */
+    private void refreshMenu() {
+        if (menuSize == null) return;
+        menuSize.setText(String.valueOf(store.fontSize()));
+        menuSpacing.setText(getString(R.string.reader_spacing) + " " + (store.lineSpacing() / 10) + "." + (store.lineSpacing() % 10));
+        menuMargins.setText(getString(R.string.reader_margins) + " " + store.margin());
+        menuRuby.setText(getString(R.string.reader_ruby) + " " + getString(store.ruby() ? R.string.reader_on : R.string.reader_off));
     }
 
     /** Lays the section out again (new settings) and keeps the place shown. */
     private void relayout() {
+        refreshMenu();
         if (busy || pager == null) return;
         busy = true;
         final Flow.Pos at = pager.pages.get(page).start;
@@ -469,19 +504,50 @@ public final class ReaderActivity extends Activity {
         });
     }
 
+    private List<Book.TocEntry> tocEntries;
+    /** The table's entries that name a section, and each one's index in book.sections. */
+    private final List<Integer> tocSections = new ArrayList<>();
+
+    private List<Book.TocEntry> tocEntries() {
+        if (tocEntries == null) {
+            tocEntries = new ArrayList<>();
+            tocSections.clear();
+            for (Book.TocEntry e : book.toc()) {
+                if (e.section < 0) continue;
+                try {
+                    tocSections.add(book.indexOf(book.section(e.section)));
+                } catch (RuntimeException ex) {
+                    continue;
+                }
+                tocEntries.add(e);
+            }
+        }
+        return tocEntries;
+    }
+
+    /** The entry the section on screen falls under: the last one at or before it, -1 for none. */
+    private int chapterAt(int section) {
+        if (book == null || section < 0) return -1;
+        List<Book.TocEntry> entries = tocEntries();
+        int best = -1;
+        for (int i = 0; i < entries.size(); i++) {
+            int s = tocSections.get(i);
+            if (s <= section && (best < 0 || s >= tocSections.get(best))) best = i;
+        }
+        return best;
+    }
+
     private void toc() {
         if (book == null) return;
-        final List<Book.TocEntry> entries = new ArrayList<>();
+        final List<Book.TocEntry> entries = tocEntries();
         List<String> names = new ArrayList<>();
         List<Integer> depths = new ArrayList<>();
-        for (Book.TocEntry e : book.toc()) {
-            if (e.section < 0) continue;
-            entries.add(e);
+        for (Book.TocEntry e : entries) {
             names.add(e.title.isEmpty() ? "…" : e.title);
             depths.add(Math.min(e.depth, 4));
         }
         if (entries.isEmpty()) return;
-        Ui.choose(this, getString(R.string.reader_toc), names, depths, new Ui.ChooseListener() {
+        Ui.choose(this, getString(R.string.reader_toc), names, depths, chapterAt(sectionAt), new Ui.ChooseListener() {
             @Override
             public void chose(int which) {
                 menu.setVisibility(View.GONE);

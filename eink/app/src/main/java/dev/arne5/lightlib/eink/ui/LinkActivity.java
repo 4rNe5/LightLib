@@ -33,20 +33,31 @@ public final class LinkActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        int pad = Ui.dp(this, 24);
+        int pad = Ui.dp(this, 22);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad);
+        box.setPadding(pad, Ui.dp(this, 28), pad, pad);
 
-        TextView title = Ui.text(this, getString(R.string.link_title), 26, true);
-        box.addView(title);
-        TextView body = Ui.text(this, getString(R.string.link_body), 18, false);
-        body.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 18));
-        box.addView(body);
+        // LightLib / 전자잉크 리더 - then a card for each way in.
+        box.addView(Ui.text(this, "LightLib", 34, true));
+        box.addView(Ui.note(this, getString(R.string.link_subtitle), 16), Ui.margins(Ui.wrap(), this, 0, 6, 0, 22));
+
+        LinearLayout card = Ui.card(this, true);
+        int cp = Ui.dp(this, 18);
+        card.setPadding(cp, cp, cp, cp);
+        card.addView(Ui.text(this, getString(R.string.link_title), 21, true));
+        TextView body = Ui.note(this, getString(R.string.link_body), 16);
+        body.setTextColor(Ui.INK);
+        card.addView(body, Ui.margins(Ui.fill(), this, 0, 8, 0, 14));
+        box.addView(card);
 
         code = new EditText(this);
         code.setHint(R.string.link_hint);
-        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        code.setTextColor(Ui.INK);
+        code.setHintTextColor(Ui.FAINT);
+        code.setBackgroundDrawable(Ui.shape(this, Ui.PAPER, Ui.INK, 1.5f, 14));
+        code.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
         code.setGravity(Gravity.CENTER);
         code.setSingleLine(true);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
@@ -62,26 +73,39 @@ public final class LinkActivity extends Activity {
                 return true;
             }
         });
-        box.addView(code, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        card.addView(code, Ui.fill());
 
-        go = Ui.button(this, getString(R.string.link_button), new Runnable() {
+        go = Ui.pill(this, getString(R.string.link_button), true, new Runnable() {
             @Override
             public void run() {
                 link();
             }
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Ui.dp(this, 16);
-        box.addView(go, lp);
+        card.addView(go, Ui.margins(Ui.fill(), this, 0, 12, 0, 0));
 
-        status = Ui.text(this, "", 17, false);
-        status.setPadding(0, Ui.dp(this, 16), 0, 0);
-        box.addView(status);
+        status = new TextView(this) {
+            @Override
+            public void setText(CharSequence text, BufferType type) {
+                super.setText(text, type);
+                // Nothing said, no room taken.
+                setVisibility(text == null || text.length() == 0 ? GONE : VISIBLE);
+            }
+        };
+        status.setTextColor(Ui.INK);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        Ui.font(status, false);
+        status.setPadding(0, Ui.dp(this, 12), 0, 0);
+        status.setText("");
+        card.addView(status);
 
-        TextView offlineBody = Ui.text(this, getString(R.string.link_offline_body), 16, false);
-        offlineBody.setPadding(0, Ui.dp(this, 28), 0, Ui.dp(this, 10));
-        box.addView(offlineBody);
-        Button offline = Ui.button(this, getString(R.string.link_offline), new Runnable() {
+        LinearLayout usb = Ui.card(this, true);
+        usb.setPadding(cp, cp, cp, cp);
+        usb.addView(Ui.text(this, getString(R.string.link_offline_title), 21, true));
+        TextView offlineBody = Ui.note(this, getString(R.string.link_offline_body), 16);
+        offlineBody.setTextColor(Ui.INK);
+        usb.addView(offlineBody, Ui.margins(Ui.fill(), this, 0, 8, 0, 14));
+        box.addView(usb, Ui.margins(Ui.fill(), this, 0, 14, 0, 0));
+        Button offline = Ui.pill(this, getString(R.string.link_offline), false, new Runnable() {
             @Override
             public void run() {
                 Store.get(LinkActivity.this).setOffline(true);
@@ -90,7 +114,7 @@ public final class LinkActivity extends Activity {
                 finish();
             }
         });
-        box.addView(offline, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        usb.addView(offline, Ui.fill());
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(box);
         setContentView(scroll);
