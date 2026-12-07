@@ -18,8 +18,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 // Project imports:
 import 'package:openlib/l10n/app_localizations.dart';
@@ -28,12 +26,14 @@ import 'package:openlib/services/sync/sync_service.dart';
 import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/translation/translation_models.dart';
 import 'package:openlib/ui/themes.dart';
+import 'package:openlib/web/web_database.dart';
 import 'package:openlib/web/web_library_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // The settings and library database: sqlite (WebAssembly) in IndexedDB.
-  databaseFactory = databaseFactoryFfiWeb;
+  // The settings and library database: sqlite (WebAssembly) in IndexedDB,
+  // tried once before the app's calls go to it (web_database.dart).
+  MyLibraryDb.ready = prepareWebDatabase();
   // Right-click belongs to the library's own menus.
   unawaited(BrowserContextMenu.disableContextMenu());
   runApp(const ProviderScope(child: LightLibWebApp()));
@@ -52,11 +52,52 @@ Future<void> _afterFirstFrame() async {
   unawaited(BookTranslationService.instance.start());
 }
 
-class LightLibWebApp extends StatelessWidget {
+class LightLibWebApp extends StatefulWidget {
   const LightLibWebApp({super.key});
 
   @override
+  State<LightLibWebApp> createState() => _LightLibWebAppState();
+}
+
+class _LightLibWebAppState extends State<LightLibWebApp> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  @override
+  void initState() {
+    super.initState();
+    webDatabaseProblem.addListener(_showProblem);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showProblem());
+  }
+
+  @override
+  void dispose() {
+    webDatabaseProblem.removeListener(_showProblem);
+    super.dispose();
+  }
+
+  /// What became of this browser's database, at the top until dismissed.
+  void _showProblem() {
+    final m = _messenger.currentState;
+    final text = webDatabaseProblem.value;
+    if (m == null) return;
+    m.clearMaterialBanners();
+    if (text == null) return;
+    m.showMaterialBanner(MaterialBanner(
+      key: const ValueKey('webDatabaseProblem'),
+      content: SelectableText(text),
+      leading: const Icon(Icons.storage_outlined),
+      actions: [
+        TextButton(
+          onPressed: () => m.hideCurrentMaterialBanner(),
+          child: Text(MaterialLocalizations.of(m.context).closeButtonLabel),
+        ),
+      ],
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
+        scaffoldMessengerKey: _messenger,
         title: 'LightLib',
         debugShowCheckedModeBanner: false,
         theme: lightTheme,

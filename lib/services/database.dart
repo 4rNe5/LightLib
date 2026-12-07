@@ -84,7 +84,12 @@ class MyLibraryDb {
     return _database!;
   }
 
+  /// What must be done before a database is opened: on the web, finding
+  /// a database that works (web_database.dart).
+  static Future<void>? ready;
+
   Future<Database> _initDatabase() async {
+    if (ready != null) await ready;
     String databasePath;
     if (kIsWeb) {
       // sqlite (WebAssembly) in IndexedDB, under this name.

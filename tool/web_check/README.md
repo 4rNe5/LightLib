@@ -41,6 +41,7 @@ node busy.mjs http://127.0.0.1:8094/ http://127.0.0.1:8099 after
 | `reader_taps.mjs` | A phone: the reader's bars, a sheet over the page and a message's button take real taps |
 | `desktop_reading.mjs` | A horizontal book in a wide window: the column's width when scrolling, two pages when turning, keys and wheel |
 | `themes.mjs` | Pictures of every screen in one colour scheme (`light`/`dark`, desktop or mobile) on a library with series: the library, its menus, a book's card, each page of the settings, the reader, its bars and "Aa" sheet - an icon or a switch white on white shows only in a picture |
+| `db_fallback.mjs` | The database's worker failing (`unsupported result null`): sqlite3.wasm not served, a store of another version, no worker file - the page says why, goes on in a new store or in the page (`web_database.dart`) |
 | `drop.mjs` | An EPUB dropped on the window is added |
 | `relayed.mjs` | The relayed site, the project unreachable by its own address: Google's button signs in, the library lists, a book comes and opens, all through `/sb` |
 | `covers.mjs` | An account without small covers: every book's real cover shows without one book fetched (read out of each file by byte ranges), and is kept for the other devices |
