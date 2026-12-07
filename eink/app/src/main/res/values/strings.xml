@@ -10,10 +10,25 @@
     <string name="link_bad_code">코드가 맞지 않거나 10분이 지났습니다. 새 코드를 받아 다시 입력하세요.</string>
     <string name="link_too_many">잘못된 코드가 너무 많이 들어왔습니다. 15분 뒤에 다시 하세요.</string>
     <string name="link_failed">연결하지 못했습니다: %1$s</string>
+    <string name="link_subtitle">전자잉크 리더</string>
+    <string name="link_offline_title">와이파이가 없다면</string>
     <string name="link_offline">네트워크 없이 쓰기 (USB)</string>
-    <string name="link_offline_body">와이파이가 없으면: PC 웹의 설정 → \'전자잉크 리더 (USB)\'에서 책을 골라 zip을 만들고, USB로 연결한 이 기기의 맨 위 폴더나 Download 폴더에 그대로 복사하세요.</string>
+    <string name="link_offline_body">PC 웹의 설정 → \'전자잉크 리더 (USB)\'에서 책을 골라 zip을 만들고, USB로 연결한 이 기기의 맨 위 폴더나 Download 폴더에 그대로 복사하세요.</string>
     <string name="link_clock">기기 시계가 틀리면 보안 연결이 실패합니다. 날짜와 시간을 확인하세요.</string>
 
+    <string name="library_title">내 서재</string>
+    <string name="library_more">메뉴</string>
+    <string name="library_count">%1$d권</string>
+    <string name="library_count_reading">%1$d권 읽는 중</string>
+    <string name="library_count_done">%1$d권 완독</string>
+    <string name="library_stat_books">권</string>
+    <string name="library_continue">이어 읽기</string>
+    <string name="library_new">안 읽음</string>
+    <string name="library_filter_all">전체</string>
+    <string name="library_filter_reading">읽는 중</string>
+    <string name="library_filter_unread">안 읽음</string>
+    <string name="library_filter_done">완독</string>
+    <string name="library_filter_none">이 칩에 맞는 책이 없습니다.</string>
     <string name="library_empty">계정에 책이 없습니다. 휴대폰이나 웹에서 책을 올리면 여기에 나옵니다.</string>
     <string name="library_sync">동기화</string>
     <string name="library_syncing">동기화 중…</string>
@@ -49,6 +64,9 @@
     <string name="reader_toc">목차</string>
     <string name="reader_smaller">가-</string>
     <string name="reader_larger">가+</string>
+    <string name="reader_size">글자 크기</string>
+    <string name="reader_on">켬</string>
+    <string name="reader_off">끔</string>
     <string name="reader_spacing">줄 간격</string>
     <string name="reader_margins">여백</string>
     <string name="reader_ruby">후리가나</string>

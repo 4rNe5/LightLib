@@ -19,6 +19,7 @@ public final class PageView extends View {
     private Pager.Page page;
     private Book book;
     private String footer = "";
+    private String footerLeft = "";
     private int marginX;
     private int marginTop;
     private int rubyRoom;
@@ -31,7 +32,8 @@ public final class PageView extends View {
     public PageView(Context context) {
         super(context);
         setBackgroundColor(0xFFFFFFFF);
-        footPaint.setColor(0xFF000000);
+        // The phone reader's foot: the chapter on the left, where one is on the right, grey and small.
+        footPaint.setColor(0xFF555555);
         footPaint.setTextSize(13 * context.getResources().getDisplayMetrics().scaledDensity);
         footPaint.setTypeface(dev.arne5.lightlib.eink.App.serif(context));
     }
@@ -50,9 +52,15 @@ public final class PageView extends View {
     }
 
     public void show(Book book, Pager.Page page, String footer) {
+        show(book, page, null, footer);
+    }
+
+    /** A page, with [left] (the chapter) and [right] (the page, the percent) at its foot. */
+    public void show(Book book, Pager.Page page, String left, String right) {
         this.book = book;
         this.page = page;
-        this.footer = footer == null ? "" : footer;
+        this.footerLeft = left == null ? "" : left;
+        this.footer = right == null ? "" : right;
         invalidate();
     }
 
@@ -82,9 +90,20 @@ public final class PageView extends View {
             }
         }
         if (!footer.isEmpty()) {
-            float w = footPaint.measureText(footer);
             Paint.FontMetrics m = footPaint.getFontMetrics();
-            canvas.drawText(footer, (getWidth() - w) / 2, getHeight() - footerHeight() / 2f + (-m.ascent - m.descent) / 2, footPaint);
+            float y = getHeight() - footerHeight() / 2f + (-m.ascent - m.descent) / 2;
+            float w = footPaint.measureText(footer);
+            if (footerLeft.isEmpty()) {
+                canvas.drawText(footer, (getWidth() - w) / 2, y, footPaint);
+            } else {
+                int x = Math.max(marginX, Math.round(16 * getResources().getDisplayMetrics().density));
+                canvas.drawText(footer, getWidth() - x - w, y, footPaint);
+                float room = getWidth() - 2 * x - w - footPaint.getTextSize() * 2;
+                if (room > 0) {
+                    CharSequence left = android.text.TextUtils.ellipsize(footerLeft, footPaint, room, android.text.TextUtils.TruncateAt.END);
+                    canvas.drawText(left, 0, left.length(), x, y, footPaint);
+                }
+            }
         }
     }
 

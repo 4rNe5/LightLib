@@ -446,6 +446,15 @@ debug key (only CI signs releases).
   WebView that old; `reader_web/src/polyfills.js` fills in what it uses.
   After taking a newer foliate-js, look for newer functions again and
   open a book in an old Chrome (`tool/web_check` README).
+- The web's database worker failing answers every call with
+  "Unsupported operation: unsupported result null (null)" - sync, the
+  library, everything: the worker could not get sqlite3.wasm (a network
+  that filters it) or open its IndexedDB store (left broken, another
+  version). The project's logs were all 200 when the owner saw it.
+  `web_database.dart` tries the database before `MyLibraryDb` opens it
+  (`MyLibraryDb.ready`), finds why, and goes on in the page (the worker)
+  or in a new store (the old one left; the account gives the library
+  back), saying which in a banner (`tool/web_check/db_fallback.mjs`).
 - `MyLibraryDb.database` is asked by several callers at once when the web
   starts; that is safe because sqflite opens a path once under a lock. Do
   not keep the opening future instead: one made inside a `testWidgets`
