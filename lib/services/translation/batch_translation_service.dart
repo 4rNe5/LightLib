@@ -410,7 +410,8 @@ class BatchTranslationService extends ChangeNotifier {
       client: client,
       settings: ClaudeSettings.instance,
       format: CloudAnswerFormat.lines,
-      analysisClient: ClaudeClient.shared.withModel(claudeGlossaryModel),
+      analysisClient: ClaudeClient.shared
+          .withModel(claudeGlossaryModel, thinking: claudeGlossaryThinking),
       speechTable: true,
       // What the checks send back waits for every book's first answers,
       // and goes in one batch of its own.
@@ -473,6 +474,8 @@ class BatchTranslationService extends ChangeNotifier {
   Future<_Book?> _prepare(BatchJob job, CloudTranslator translator) async {
     job.stage = BatchJobStage.preparing;
     notifyListeners();
+    _logger.info('Batch translation of a book: glossary',
+        tag: 'BatchTranslation', metadata: {'book': job.fileName});
     final storage = await (storageOverride?.call() ??
         MyLibraryDb.instance
             .getPreference('bookStorageDirectory')
@@ -528,6 +531,16 @@ class BatchTranslationService extends ChangeNotifier {
     final target = languageForCode(job.target);
     final texts = book.texts;
     Object? fatal;
+    // (Each stage in the log: a book that seems slow shows where it is.)
+    _logger.info('Batch translation of a book: requests going',
+        tag: 'BatchTranslation',
+        metadata: {
+          'book': job.fileName,
+          'requests': job.chunks
+              .where((c) => c.any((i) => book.cache.lookup(texts[i]!) == null))
+              .length,
+          'paragraphs': job.total - job.done,
+        });
     await Future.wait([
       for (final chunk in job.chunks)
         // A request whose paragraphs are all translated is not asked

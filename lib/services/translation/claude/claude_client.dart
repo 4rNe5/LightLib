@@ -50,6 +50,7 @@ class ClaudeClient implements CloudClient {
     ClaudeModel? model,
     String? apiKey,
     String? workspace,
+    GeminiThinking? thinking,
   }) async {
     final m = model ?? _settings.model;
     final key = apiKey ?? _settings.apiKey;
@@ -62,7 +63,7 @@ class ClaudeClient implements CloudClient {
       user: user,
       model: m,
       schema: schema,
-      thinking: _settings.thinking,
+      thinking: thinking ?? _settings.thinking,
       maxOutputTokens: maxOutputTokens,
     );
     var attempt = 0;
@@ -144,8 +145,10 @@ class ClaudeClient implements CloudClient {
     }
   }
 
-  /// This client asking [model] whatever the reader chose.
-  CloudClient withModel(ClaudeModel model) => _ClaudeAs(this, model);
+  /// This client asking [model] whatever the reader chose ([thinking]:
+  /// in place of the reader's choice).
+  CloudClient withModel(ClaudeModel model, {GeminiThinking? thinking}) =>
+      _ClaudeAs(this, model, thinking);
 
   /// One small request, to see whether [apiKey] works ([workspace]: for
   /// a key that is not tied to one).
@@ -163,9 +166,10 @@ class ClaudeClient implements CloudClient {
 
 /// [inner] with its model fixed.
 class _ClaudeAs implements CloudClient {
-  _ClaudeAs(this.inner, this.model);
+  _ClaudeAs(this.inner, this.model, this.thinking);
   final ClaudeClient inner;
   final ClaudeModel model;
+  final GeminiThinking? thinking;
 
   @override
   Future<GeminiResult> generate({
@@ -181,5 +185,6 @@ class _ClaudeAs implements CloudClient {
           schema: schema,
           maxOutputTokens: maxOutputTokens,
           paragraphs: paragraphs,
-          model: model);
+          model: model,
+          thinking: thinking);
 }

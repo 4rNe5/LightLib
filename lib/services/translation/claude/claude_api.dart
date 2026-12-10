@@ -86,6 +86,13 @@ const claudeModels = <ClaudeModel>[
 /// against $0.26 (CLAUDE.md, "Claude").
 final claudeGlossaryModel = claudeModelFor('claude-haiku-5-5');
 
+/// The client that reads books for their glossary and speech table:
+/// Haiku, without thinking whatever the reader chose for translation
+/// (asked to, Haiku thought 3,000-9,000 tokens a part and took 20-40 s
+/// each, a book's glossary five minutes; the glossary was made without
+/// thinking before, by Sonnet, which thinks nothing at "balanced").
+const claudeGlossaryThinking = GeminiThinking.speed;
+
 ClaudeModel claudeModelFor(String? id) => claudeModels
     .firstWhere((m) => m.id == id, orElse: () => claudeModels.first);
 

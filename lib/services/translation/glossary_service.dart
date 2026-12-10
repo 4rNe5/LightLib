@@ -173,16 +173,14 @@ class GlossaryService extends ChangeNotifier {
   /// quota, no connection).
   Future<({List<GlossaryEntry> entries, bool cutShort})> _readWhole(
       CloudTranslator gemini, BookSurvey survey) async {
-    final answers = <String>[];
     final chunks = bookAnalysisChunks(survey.text);
-    for (final chunk in chunks) {
-      final answer = await gemini.analyse(
-          system: bookAnalysisInstructions,
-          user: chunk,
-          schema: bookAnalysisSchema);
-      if (answer == null) break;
-      answers.add(answer);
-    }
+    final answers = await readChunks(
+        chunks,
+        (chunk) => gemini.analyse(
+            system: bookAnalysisInstructions,
+            user: chunk,
+            schema: bookAnalysisSchema),
+        parallel: gemini.analysisParallel);
     return (
       entries: parseBookAnalysis(answers, survey),
       cutShort: answers.length < chunks.length,
@@ -211,16 +209,14 @@ class GlossaryService extends ChangeNotifier {
   /// time ([speechPairsFrom]); null when no part was answered.
   Future<List<SpeechPair>?> _readSpeech(
       CloudTranslator engine, BookSurvey survey) async {
-    final answers = <String>[];
-    for (final chunk in bookAnalysisChunks(survey.text)) {
-      final answer = await engine.analyse(
-          system: speechPairsInstructions,
-          user: chunk,
-          schema: speechPairsSchema,
-          maxOutputTokens: 4096);
-      if (answer == null) break;
-      answers.add(answer);
-    }
+    final answers = await readChunks(
+        bookAnalysisChunks(survey.text),
+        (chunk) => engine.analyse(
+            system: speechPairsInstructions,
+            user: chunk,
+            schema: speechPairsSchema,
+            maxOutputTokens: 4096),
+        parallel: engine.analysisParallel);
     return answers.isEmpty ? null : speechPairsFrom(answers);
   }
 
@@ -275,14 +271,19 @@ class GlossaryService extends ChangeNotifier {
     var cutShort = false;
     List<SpeechPair>? speech;
     if (translator is CloudTranslator && survey.text.isNotEmpty) {
+      // The speech table is read alongside the names (kept only if the
+      // names were read whole).
+      final speechRead = translator.speechTable
+          ? _readSpeech(translator, survey)
+              .then<List<SpeechPair>?>((s) => s, onError: (_) => null)
+          : null;
       final read = await _readWhole(translator, survey);
       whole = read.entries.length;
       cutShort = read.cutShort;
       entries.addAll(read.entries);
       answered = read.entries.isNotEmpty;
-      if (translator.speechTable && answered && !cutShort) {
-        speech = await _readSpeech(translator, survey);
-      }
+      final readSpeech = await speechRead;
+      if (answered && !cutShort) speech = readSpeech;
     }
     final candidates = unnamedCandidates(survey, entries);
     if (survey.candidates.isEmpty && entries.isEmpty) return old;
@@ -385,4 +386,34 @@ class GlossaryService extends ChangeNotifier {
     if (removed.isEmpty) return;
     await updateEntry(bookFile, removed.first.copyWith(target: ''));
   }
+}
+
+/// [ask] for every one of [chunks], [parallel] at a time: the answers in
+/// order, up to the first part that got none (the rest is not asked).
+Future<List<String>> readChunks(
+    List<String> chunks, Future<String?> Function(String chunk) ask,
+    {int parallel = 1}) async {
+  final answers = List<String?>.filled(chunks.length, null);
+  var next = 0;
+  var stopped = false;
+  Future<void> reader() async {
+    while (!stopped && next < chunks.length) {
+      final i = next++;
+      final answer = await ask(chunks[i]);
+      if (answer == null) {
+        stopped = true;
+        return;
+      }
+      answers[i] = answer;
+    }
+  }
+
+  final readers = parallel.clamp(1, chunks.isEmpty ? 1 : chunks.length);
+  await Future.wait([for (var w = 0; w < readers; w++) reader()]);
+  final out = <String>[];
+  for (final a in answers) {
+    if (a == null) break;
+    out.add(a);
+  }
+  return out;
 }
