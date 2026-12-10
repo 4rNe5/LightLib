@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 
 // Project imports:
 import 'package:openlib/services/database.dart';
+import 'package:openlib/services/heavy_work.dart';
 import 'package:openlib/services/storage/app_files.dart';
 import 'package:openlib/services/translation/translation_models.dart';
 
@@ -157,6 +158,37 @@ class TranslationCache {
       await cache.flush();
     }
     return cache;
+  }
+
+  /// What is saved for [bookFileName] in [targetLanguage] and [modelId],
+  /// read without opening the set (nothing is kept or written): the open
+  /// set's entries when the reader or the library has it, else the file's.
+  /// Empty when there is none.
+  static Future<Map<String, String>> peek({
+    required String bookFileName,
+    required String targetLanguage,
+    required String modelId,
+    Directory? directory,
+  }) async {
+    assert(languages.contains(targetLanguage),
+        'a set is read by its language code, not "$targetLanguage"');
+    final base = await folderPath(directory: directory);
+    final path =
+        p.join(base, '${fileIdFor(bookFileName, targetLanguage, modelId)}.json');
+    final open = _open[path];
+    if (open != null) return open.entries;
+    final saved = await _files.readString(path);
+    if (saved == null || saved.isEmpty) return const {};
+    try {
+      return await runHeavy(() {
+        final decoded = jsonDecode(saved);
+        return decoded is Map
+            ? decoded.map((k, v) => MapEntry('$k', '$v'))
+            : const <String, String>{};
+      });
+    } catch (_) {
+      return const {};
+    }
   }
 
   /// Deletes every saved translation of [bookFileName] (all languages and

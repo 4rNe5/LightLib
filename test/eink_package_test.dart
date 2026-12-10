@@ -21,6 +21,7 @@ import 'package:openlib/services/epub_package.dart';
 import 'package:openlib/services/sync/sync_engine.dart';
 import 'package:openlib/services/translation/paragraph_text.dart';
 import 'package:openlib/services/translation/translation_cache.dart';
+import 'package:openlib/ui/components/eink_export_panel.dart';
 import 'package:openlib/web/web_eink_export.dart';
 
 Uint8List _epub() => ZipEncoder().encodeBytes(Archive()
@@ -199,6 +200,86 @@ void main() {
         'lightlib-eink-20261205-1807.zip');
   });
 
+  test('a book the browser has is not fetched again; its translations go too',
+      () async {
+    final epub = _epub();
+    final paragraphs = epubReaderParagraphs(epub)!;
+    final a = 'a' * 32, b = 'b' * 32;
+    final remote = _Remote(epub: epub, translations: {
+      '$a|ko|shared': {TranslationCache.keyFor(paragraphs[0]): '카즈키는 말했다.'},
+    });
+    final zip = await einkPackage(remote, [_book(a, 'T'), _book(b, 'U')],
+        translateTo: 'ko',
+        localFile: (book) async => book.md5 == a ? epub : null,
+        localTranslations: (book, lang, style) async => book.md5 == a
+            ? {TranslationCache.keyFor(paragraphs[1]): '번역 안 된 문단.'}
+            : null);
+    // Only the book not here was fetched.
+    expect(remote.asked.where((x) => x.startsWith('book:')), ['book:$b']);
+    final archive = ZipDecoder().decodeBytes(zip);
+    final text = EpubPackage.open(Uint8List.fromList(
+            archive.findFile('LightLib/books/$a.epub')!.content))!
+        .text('OEBPS/c1.xhtml')!;
+    // The account's paragraph and the one translated here only.
+    expect(text, contains('카즈키는 말했다.'));
+    expect(text, contains('번역 안 된 문단.'));
+  });
+
+  testWidgets('many books: a filter, and "All" takes what it shows',
+      (tester) async {
+    List<String>? asked;
+    var shared = 0;
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: EinkExportPanel(
+            hint: 'hint',
+            translatedHint: 'translated',
+            books: [
+              for (var i = 0; i < 10; i++)
+                EinkChoice(
+                    id: '$i',
+                    title: i < 3 ? 'Spice $i' : 'Book $i',
+                    sizeBytes: 1024 * 1024),
+            ],
+            make: (books, {required onProgress, translateTo, required style}) async {
+              asked = [for (final b in books) b.id];
+              return EinkMade('saved',
+                  missing: const ['Lost'], share: () async => shared++);
+            },
+          ),
+        ),
+      ),
+    ));
+    await tester.enterText(
+        find.byKey(const ValueKey('einkUsbFilter')), 'spice');
+    await tester.pump();
+    expect(find.byType(CheckboxListTile), findsNWidgets(3));
+    await tester.tap(find.byKey(const ValueKey('einkUsbAll')));
+    await tester.pump();
+    expect(find.textContaining('Books: 3 · 3 MB'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('einkUsbMake')));
+    await tester.pump();
+    await tester.pump();
+    expect(asked, ['0', '1', '2']);
+    expect(find.text('saved'), findsOneWidget);
+    expect(find.textContaining('Lost'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('einkUsbShare')));
+    await tester.pump();
+    expect(shared, 1);
+  });
+
+  test('sizes read as people read them', () {
+    expect(formatEinkBytes(0), '0 KB');
+    expect(formatEinkBytes(300), '1 KB');
+    expect(formatEinkBytes(3 * 1024 * 1024), '3 MB');
+    expect(formatEinkBytes(2600 * 1024), '2.5 MB');
+    expect(formatEinkBytes(1536 * 1024 * 1024), '1.5 GB');
+  });
+
   testWidgets('the web chooses books and saves the zip', (tester) async {
     final library = RemoteLibrary(
       books: [
@@ -253,15 +334,15 @@ void main() {
     ));
     expect(find.textContaining('Books: 0'), findsOneWidget);
     // "Books being read": the one started and not finished.
-    await tester.tap(find.byKey(const ValueKey('webEinkReading')));
+    await tester.tap(find.byKey(const ValueKey('einkUsbReading')));
     await tester.pump();
     expect(find.textContaining('Books: 1 · 3 MB'), findsOneWidget);
     // And one more by hand.
-    await tester.tap(find.byKey(ValueKey('webEinkBook:${'b' * 32}')));
+    await tester.tap(find.byKey(ValueKey('einkUsbBook:${'b' * 32}')));
     await tester.pump();
     expect(find.textContaining('Books: 2 · 4 MB'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('webEinkMake')));
+    await tester.tap(find.byKey(const ValueKey('einkUsbMake')));
     await tester.pump();
     await tester.pump();
     expect([for (final b in asked!) b.title], ['Reading', 'Not started']);
@@ -270,6 +351,6 @@ void main() {
     expect(find.textContaining('translated: 120 paragraphs'), findsOneWidget);
     expect(savedName, 'lightlib-eink-20261205-1807.zip');
     expect(saved, [1, 2, 3]);
-    expect(find.byKey(const ValueKey('webEinkDone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('einkUsbDone')), findsOneWidget);
   });
 }

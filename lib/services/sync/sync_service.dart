@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/database.dart';
 import 'package:openlib/services/epub_remote_cover.dart';
+import 'package:openlib/services/local_book_import.dart' show md5FromBookId;
 import 'package:openlib/services/logger.dart';
 import 'package:openlib/services/sync/eink_package.dart' as eink;
 import 'package:openlib/services/sync/library_sync_local.dart';
@@ -354,14 +355,45 @@ class SyncService extends ChangeNotifier {
 
   /// A zip of [books] for the e-ink reader without a network
   /// ([einkPackage]): their files - translated into [translateTo] where
-  /// the account has translations - covers and places on the account.
+  /// the account has translations - covers and places on the account. A
+  /// book this side has already is read here, not fetched again, and its
+  /// translations made here go too.
   Future<Uint8List> einkPackage(List<RemoteBook> books,
       {void Function(int done, int total)? onProgress,
       String? translateTo,
-      String style = 'shared'}) {
+      String style = 'shared'}) async {
     if (!signedIn) throw StateError('Not signed in');
+    final here = await _booksHereByMd5();
+    final local = LibrarySyncLocal();
     return eink.einkPackage(_remote(), books,
-        onProgress: onProgress, translateTo: translateTo, style: style);
+        onProgress: onProgress,
+        translateTo: translateTo,
+        style: style,
+        localFile: (b) async =>
+            here[b.md5] == null ? null : local.readBook(here[b.md5]!),
+        localTranslations: (b, lang, style) async => here[b.md5] == null
+            ? null
+            : TranslationCache.peek(
+                bookFileName: here[b.md5]!.fileName,
+                targetLanguage: lang,
+                modelId: style));
+  }
+
+  /// This side's books by the MD5 already known of them (none is read to
+  /// learn it).
+  Future<Map<String, LocalBook>> _booksHereByMd5() async {
+    final local = LibrarySyncLocal();
+    try {
+      final known = await local.state('md5:');
+      return {
+        for (final b in await local.books())
+          if (md5FromBookId(b.id) ?? known['md5:${b.fileName}']
+              case final md5?)
+            md5: b,
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 
   /// How many paragraphs the account has translated into [lang], by

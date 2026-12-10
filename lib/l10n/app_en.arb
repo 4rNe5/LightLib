@@ -3812,28 +3812,28 @@
   "@settingsReaderDefaultsHint": {
     "description": "settingsReaderDefaultsHint"
   },
-  "webEinkTitle": "E-ink reader (USB)",
-  "@webEinkTitle": {
+  "einkUsbTitle": "E-ink reader (USB)",
+  "@einkUsbTitle": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkHint": "For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.",
-  "@webEinkHint": {
+  "einkUsbHint": "For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.",
+  "@einkUsbHint": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkReading": "Books being read",
-  "@webEinkReading": {
+  "einkUsbReading": "Books being read",
+  "@einkUsbReading": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkAll": "All",
-  "@webEinkAll": {
+  "einkUsbAll": "All",
+  "@einkUsbAll": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkNone": "None",
-  "@webEinkNone": {
+  "einkUsbNone": "None",
+  "@einkUsbNone": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkSelected": "Books: {count} · {size}",
-  "@webEinkSelected": {
+  "einkUsbSelected": "Books: {count} · {size}",
+  "@einkUsbSelected": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network",
     "placeholders": {
       "count": {
@@ -3844,16 +3844,16 @@
       }
     }
   },
-  "webEinkTranslated": "Translated copy where there is one",
-  "@webEinkTranslated": {
+  "einkUsbTranslated": "Translated copy where there is one",
+  "@einkUsbTranslated": {
     "description": "Web settings: switch - books with translations go to the e-ink reader translated"
   },
-  "webEinkTranslatedHint": "Books translated on your account go translated (untranslated paragraphs stay in the original).",
-  "@webEinkTranslatedHint": {
+  "einkUsbTranslatedHint": "Books translated on your account go translated (untranslated paragraphs stay in the original).",
+  "@einkUsbTranslatedHint": {
     "description": "Web settings: what the e-ink translated-copy switch does"
   },
-  "webEinkParagraphs": "translated: {count} paragraphs",
-  "@webEinkParagraphs": {
+  "einkUsbParagraphs": "translated: {count} paragraphs",
+  "@einkUsbParagraphs": {
     "description": "Web settings: how much of a book the account has translated",
     "placeholders": {
       "count": {
@@ -3861,12 +3861,12 @@
       }
     }
   },
-  "webEinkMake": "Make zip",
-  "@webEinkMake": {
+  "einkUsbMake": "Make zip",
+  "@einkUsbMake": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkMaking": "Fetching books {done}/{total}",
-  "@webEinkMaking": {
+  "einkUsbMaking": "Packing books {done}/{total}",
+  "@einkUsbMaking": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network",
     "placeholders": {
       "done": {
@@ -3877,8 +3877,8 @@
       }
     }
   },
-  "webEinkDone": "{name} is saved. Copy it to the reader as it is.",
-  "@webEinkDone": {
+  "einkUsbDone": "{name} is saved. Copy it to the reader as it is.",
+  "@einkUsbDone": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network",
     "placeholders": {
       "name": {
@@ -3886,8 +3886,8 @@
       }
     }
   },
-  "webEinkFailed": "Could not make the zip: {error}",
-  "@webEinkFailed": {
+  "einkUsbFailed": "Could not make the zip: {error}",
+  "@einkUsbFailed": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network",
     "placeholders": {
       "error": {
@@ -3895,12 +3895,63 @@
       }
     }
   },
-  "webEinkEmpty": "The account has no books here yet. Sync first.",
-  "@webEinkEmpty": {
+  "einkUsbEmpty": "The account has no books here yet. Sync first.",
+  "@einkUsbEmpty": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
   },
-  "webEinkSignIn": "Sign in under Sync first.",
-  "@webEinkSignIn": {
+  "einkUsbSignIn": "Sign in under Sync first.",
+  "@einkUsbSignIn": {
     "description": "Web settings: making a zip of books for the e-ink reader without a network"
+  },
+  "einkUsbHintDevice": "For an e-ink reader without a network, made from the books on this phone - nothing is downloaded. 1. Choose books and make a zip (saved in the phone's Download folder). 2. Copy it as it is to the top of the reader's storage (or its Download folder), over USB through a computer or with an OTG cable. 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.",
+  "@einkUsbHintDevice": {
+    "description": "App settings: making a zip of this phone's books for the e-ink reader without a network"
+  },
+  "einkUsbTranslatedHintDevice": "Books with translations saved on this phone go translated (untranslated paragraphs stay in the original).",
+  "@einkUsbTranslatedHintDevice": {
+    "description": "App settings: what the e-ink translated-copy switch does"
+  },
+  "einkUsbEmptyDevice": "No EPUB books on this phone yet.",
+  "@einkUsbEmptyDevice": {
+    "description": "App settings: the e-ink zip has no books to choose from"
+  },
+  "einkUsbSavedDownloads": "Saved in Download as {name}.",
+  "@einkUsbSavedDownloads": {
+    "description": "App settings: where the e-ink zip was saved",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "einkUsbSavedApp": "Saved in the app's folder ({path}). Share it to move it elsewhere.",
+  "@einkUsbSavedApp": {
+    "description": "App settings: the e-ink zip could not go to Download",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "einkUsbShare": "Share",
+  "@einkUsbShare": {
+    "description": "App settings: share the e-ink zip just made"
+  },
+  "einkUsbMissing": "Left out (file not readable): {titles}",
+  "@einkUsbMissing": {
+    "description": "Settings: books the e-ink zip could not take",
+    "placeholders": {
+      "titles": {
+        "type": "String"
+      }
+    }
+  },
+  "einkUsbFilter": "Title or author",
+  "@einkUsbFilter": {
+    "description": "Settings: filter the books of the e-ink zip"
+  },
+  "einkUsbTile": "Zip of this phone's books for a reader without a network",
+  "@einkUsbTile": {
+    "description": "App settings: the row that opens the e-ink zip page"
   }
 }
