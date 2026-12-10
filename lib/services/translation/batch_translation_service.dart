@@ -219,6 +219,16 @@ class BatchTranslationService extends ChangeNotifier {
   }
 
   bool _started = false;
+  Timer? _notifyTimer;
+
+  /// Tells the screen at most a few times a second (a batch read back
+  /// hands over thousands of paragraphs in a moment).
+  void _notifySoon() {
+    _notifyTimer ??= Timer(const Duration(milliseconds: 300), () {
+      _notifyTimer = null;
+      notifyListeners();
+    });
+  }
 
   /// For tests: the queue as given, nothing started.
   @visibleForTesting
@@ -494,7 +504,15 @@ class BatchTranslationService extends ChangeNotifier {
       for (final t in texts)
         if (t != null) t
     };
-    int done() => unique.where((t) => cache.lookup(t) != null).length;
+    // The paragraphs still to come, counted down as they come: counting
+    // them over (a hash of every paragraph) for each one that came was
+    // 12 million hashes a book, on the thread the screen is drawn on -
+    // six books read back at once froze the app (2.0.5 build 86).
+    final pending = {
+      for (final t in unique)
+        if (cache.lookup(t) == null) t
+    };
+    int done() => unique.length - pending.length;
     job.total = unique.length;
     job.done = done();
     if (job.chunks.isEmpty) {
@@ -517,6 +535,7 @@ class BatchTranslationService extends ChangeNotifier {
     return _Book(
       texts: texts,
       cache: cache,
+      pending: pending,
       done: done,
       glossary: glossary,
       readings: await bookRubyReadings(path),
@@ -559,9 +578,11 @@ class BatchTranslationService extends ChangeNotifier {
             glossary: book.glossary,
             onEach: (n, out) {
               if (job.stage == BatchJobStage.canceled) return;
-              book.cache.store(texts[chunk[n]]!, out);
+              final text = texts[chunk[n]]!;
+              book.cache.store(text, out);
+              book.pending.remove(text);
               job.done = book.done();
-              notifyListeners();
+              _notifySoon();
             },
           ).catchError((Object e) {
             // A key that does not work fails every request alike.
@@ -638,6 +659,7 @@ class _Book {
   _Book({
     required this.texts,
     required this.cache,
+    required this.pending,
     required this.done,
     required this.glossary,
     required this.readings,
@@ -646,6 +668,7 @@ class _Book {
 
   final List<String?> texts;
   final TranslationCache cache;
+  final Set<String> pending;
   final int Function() done;
   final BookGlossary glossary;
   final Map<String, String> readings;

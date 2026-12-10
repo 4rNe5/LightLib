@@ -62,8 +62,11 @@ Map<String, Object?> _said(String text, {int input = 1000, int output = 200}) =>
 /// it is asked about, and over the next; [answer] says what each request
 /// is answered with (null: errored).
 class _Batches implements HttpClientAdapter {
-  _Batches(this.answer);
+  _Batches(this.answer, {this.reverse = false});
   final Map<String, Object?>? Function(Map params) answer;
+
+  /// Results in the reverse of the order sent (the API keeps no order).
+  final bool reverse;
 
   /// Each batch sent: its requests by custom id.
   final sent = <String, Map<String, Map>>{};
@@ -116,7 +119,8 @@ class _Batches implements HttpClientAdapter {
                 : {'type': 'succeeded', 'message': answer(params)},
           }),
       ];
-      return ResponseBody.fromString(lines.join('\n'), 200);
+      return ResponseBody.fromString(
+          (reverse ? lines.reversed : lines).join('\n'), 200);
     }
     final n = asked[id] = (asked[id] ?? 0) + 1;
     final over = n > 1;
@@ -256,6 +260,31 @@ void main() {
       c.dispose();
     });
 
+    test('results in another order: each to the request it answers', () async {
+      final api = _Batches(
+          (p) => _said(
+              'for ${((p['messages'] as List).single as Map)['content']}'),
+          reverse: true);
+      final c = client(api);
+      final users = [for (var i = 0; i < 5; i++) 'u$i'];
+      final results = await Future.wait(
+          [for (final u in users) c.generate(system: 's', user: u)]);
+      expect(results.map((r) => r.text), [for (final u in users) 'for $u']);
+      expect(api.sent.length, 1);
+      c.dispose();
+    });
+
+    test('the results file read by custom id, whatever its order', () {
+      String line(String id, String text) => jsonEncode({
+            'custom_id': id,
+            'result': {'type': 'succeeded', 'message': _said(text)},
+          });
+      final out = parseClaudeBatchResults(
+          [line('b', 'second'), line('a', 'first')].join('\n'));
+      expect(claudeResult(out['a']!.message!).text, 'first');
+      expect(claudeResult(out['b']!.message!).text, 'second');
+    });
+
     test('the same request again is answered from what was kept', () async {
       final api = _Batches((p) => _said('kept'));
       final first = client(api);
@@ -266,6 +295,20 @@ void main() {
       expect((await again.generate(system: 's', user: 'u')).text, 'kept');
       expect(api.sent.length, 1);
       again.dispose();
+    });
+
+    test('a kept answer comes after a turn of the event loop', () async {
+      final api = _Batches((p) => _said('kept'));
+      final c = client(api);
+      await c.generate(system: 's', user: 'u');
+      // A frame due now is drawn before the answer is handed over: a
+      // book's every request answered from what was kept must not run
+      // its checks back to back (the app froze on six books).
+      var turned = false;
+      Timer.run(() => turned = true);
+      await c.generate(system: 's', user: 'u');
+      expect(turned, isTrue);
+      c.dispose();
     });
 
     test('a batch still running after a restart is waited for', () async {
