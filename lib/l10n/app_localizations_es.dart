@@ -2817,4 +2817,109 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get einkUsbTile =>
       'Zip con los libros de este teléfono para un lector sin red';
+
+  @override
+  String get batchTranslate => 'Traducción por lotes';
+
+  @override
+  String get batchTranslateChoiceTitle => 'Cómo traducir';
+
+  @override
+  String get batchTranslateRealtime => 'Ahora (tiempo real)';
+
+  @override
+  String get batchTranslateRealtimeHint =>
+      'Se puede leer a medida que se traduce. Precio completo.';
+
+  @override
+  String get batchTranslateBatch => 'Lote (mitad de precio)';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'API Batch de Claude: mitad de coste, suele terminar en una hora (24 h como máximo). Te avisamos al terminar.';
+
+  @override
+  String get batchNeedsClaude =>
+      'La traducción por lotes requiere Claude con clave API.';
+
+  @override
+  String batchQueued(int count) {
+    return '$count libros añadidos a la traducción por lotes';
+  }
+
+  @override
+  String get batchQueueTitle => 'Traducción por lotes';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return 'Traduciendo por lotes · $count libros';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return '$done de $total solicitudes respondidas';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return 'Enviando $count solicitudes';
+  }
+
+  @override
+  String get batchTranslationPreparing => 'Preparando glosarios y solicitudes';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return 'Traducción por lotes terminada · $count libros';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '$count párrafos sin traducir';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total párrafos';
+  }
+
+  @override
+  String get batchStageQueued => 'En cola';
+
+  @override
+  String get batchStagePreparing => 'Creando glosario';
+
+  @override
+  String get batchStageTranslating => 'En lote';
+
+  @override
+  String get batchStageDone => 'Terminado';
+
+  @override
+  String get batchStageFailed => 'Error';
+
+  @override
+  String get batchStageCanceled => 'Cancelado';
+
+  @override
+  String get batchCancelAll => 'Detener todo';
+
+  @override
+  String get batchCancelAllConfirm =>
+      'Las solicitudes ya respondidas se cobran y se conservan. El resto se cancela.';
+
+  @override
+  String get batchClearFinished => 'Quitar terminados';
+
+  @override
+  String get batchFinishRest => 'Traducir el resto ahora';
+
+  @override
+  String batchSaved(String amount) {
+    return 'Hoy has ahorrado $amount con lotes';
+  }
+
+  @override
+  String get batchApiError =>
+      'No se pudo conectar con la API Batch. Reintentando.';
 }

@@ -2724,4 +2724,105 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get einkUsbTile => 'ネットワークのない端末に入れるzipを、このスマホの本で作ります';
+
+  @override
+  String get batchTranslate => 'バッチ翻訳';
+
+  @override
+  String get batchTranslateChoiceTitle => '翻訳方式';
+
+  @override
+  String get batchTranslateRealtime => '今すぐ（リアルタイム）';
+
+  @override
+  String get batchTranslateRealtimeHint => '訳された所からすぐ読めます。通常料金。';
+
+  @override
+  String get batchTranslateBatch => 'バッチ（半額）';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'Claude の Batch API：費用は半分、通常1時間以内（最大24時間）。終わったら通知します。';
+
+  @override
+  String get batchNeedsClaude => 'バッチ翻訳は Claude（APIキー設定済み）でのみ使えます。';
+
+  @override
+  String batchQueued(int count) {
+    return '$count冊をバッチ翻訳に追加しました';
+  }
+
+  @override
+  String get batchQueueTitle => 'バッチ翻訳';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return 'バッチ翻訳中・$count冊';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return 'リクエスト $done/$total 件処理済み';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return 'リクエスト $count 件を送信中';
+  }
+
+  @override
+  String get batchTranslationPreparing => '用語集とリクエストを準備中';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return 'バッチ翻訳完了・$count冊';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '未翻訳の段落が $count 件残っています';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total 段落';
+  }
+
+  @override
+  String get batchStageQueued => '待機中';
+
+  @override
+  String get batchStagePreparing => '用語集を作成中';
+
+  @override
+  String get batchStageTranslating => 'バッチ処理中';
+
+  @override
+  String get batchStageDone => '完了';
+
+  @override
+  String get batchStageFailed => '失敗';
+
+  @override
+  String get batchStageCanceled => 'キャンセル';
+
+  @override
+  String get batchCancelAll => 'すべて停止';
+
+  @override
+  String get batchCancelAllConfirm => '処理済みのリクエストは課金され、結果は保存されます。残りはキャンセルされます。';
+
+  @override
+  String get batchClearFinished => '完了分を消去';
+
+  @override
+  String get batchFinishRest => '残りを今すぐ翻訳';
+
+  @override
+  String batchSaved(String amount) {
+    return '今日バッチで $amount 節約';
+  }
+
+  @override
+  String get batchApiError => 'Batch API に接続できません。再試行中。';
 }

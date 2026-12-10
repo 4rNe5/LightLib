@@ -232,6 +232,20 @@ Future<List<String?>> _paragraphTextsOf(Uint8List bytes) async {
   ];
 }
 
+/// The book's furigana readings (word → reading), empty when none can be
+/// read.
+Future<Map<String, String>> bookRubyReadings(String path) =>
+    _withBook(path, _rubyReadingsOf).catchError((_) => <String, String>{});
+
+/// The language the book says it is in (its `dc:language`), or null.
+Future<String?> bookLanguage(String path) async {
+  try {
+    return await _withBook(path, _languageOf);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// The translatable text of every paragraph of an EPUB, in reading order,
 /// split exactly as the book reader splits it (so both share one cache).
 /// Books it cannot read fall back to the older reader's parser, whose
@@ -299,6 +313,10 @@ class BookTranslationService extends ChangeNotifier
   /// What translates, in place of the engines (tests).
   @visibleForTesting
   Future<Translator?> Function()? translatorOverride;
+
+  /// Books another service is translating now (Claude's batches): passed
+  /// over here, so that no paragraph is paid for twice.
+  static bool Function(String fileName) elsewhere = (_) => false;
 
   Map<String, BookTranslationProgress> get progress =>
       Map.unmodifiable(_progress);
@@ -628,6 +646,7 @@ class BookTranslationService extends ChangeNotifier
           final book = books[n];
           _bookNumber = n + 1;
           final fileName = book.getFileName();
+          if (elsewhere(fileName)) continue;
           final path = p.join(storage, fileName);
           if (!await (kIsWeb
               ? AppFiles.instance.exists(path)

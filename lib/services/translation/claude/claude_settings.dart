@@ -57,6 +57,10 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
   /// Today's use by model id, and of it what was read from the cache.
   Map<String, GeminiUsage> _usageBy = {};
   Map<String, int> _cachedBy = {};
+
+  /// Of today's cost, what batches answered, at the full price (a batch
+  /// is billed half of it).
+  Map<String, double> _batchFullBy = {};
   Future<void>? _loading;
 
   bool get useClaude => _useClaude;
@@ -90,17 +94,25 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
     final u = _usageBy[model.id];
     if (u == null || u.day != today) {
       _cachedBy.remove(model.id);
+      _batchFullBy.remove(model.id);
       return _usageBy[model.id] = GeminiUsage(day: today);
     }
     return u;
   }
 
   /// What [model] cost today, in US dollars (what it read from the cache
-  /// at the cache's price).
+  /// at the cache's price, what batches answered at half the price).
   double costOf(ClaudeModel model) {
     final u = usageOf(model);
     return model.cost(u.promptTokens, u.outputTokens,
-        cached: _cachedBy[model.id] ?? 0);
+            cached: _cachedBy[model.id] ?? 0) -
+        batchSavedOf(model);
+  }
+
+  /// What sending [model]'s requests in batches saved today, in US dollars.
+  double batchSavedOf(ClaudeModel model) {
+    usageOf(model);
+    return (_batchFullBy[model.id] ?? 0) / 2;
   }
 
   /// Today's cost of every model together.
@@ -154,6 +166,7 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
     final today = quotaDay(clock());
     final models = json is Map ? json['models'] : null;
     final cached = json is Map ? json['cached'] : null;
+    final batch = json is Map ? json['batch'] : null;
     _usageBy = {
       if (models is Map)
         for (final e in models.entries)
@@ -164,6 +177,12 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
         for (final e in cached.entries)
           if (e.value is num && (_usageBy['${e.key}']?.requests ?? 0) > 0)
             '${e.key}': (e.value as num).toInt(),
+    };
+    _batchFullBy = {
+      if (batch is Map)
+        for (final e in batch.entries)
+          if (e.value is num && (_usageBy['${e.key}']?.requests ?? 0) > 0)
+            '${e.key}': (e.value as num).toDouble(),
     };
   }
 
@@ -285,12 +304,20 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
   }
 
   /// Counts one request [model] answered ([cached]: tokens of its prompt
-  /// read from the cache).
+  /// read from the cache; [batch]: answered in a batch, at half the
+  /// price).
   void recordRequest(GeminiResult r,
-      {int paragraphs = 0, ClaudeModel? model, int cached = 0}) {
+      {int paragraphs = 0,
+      ClaudeModel? model,
+      int cached = 0,
+      bool batch = false}) {
     final m = model ?? _model;
     final u = usageOf(m);
     _cachedBy[m.id] = (_cachedBy[m.id] ?? 0) + cached;
+    if (batch) {
+      _batchFullBy[m.id] = (_batchFullBy[m.id] ?? 0) +
+          m.cost(r.promptTokens, r.billedOutput, cached: cached);
+    }
     _update(
         m,
         u.copyWith(
@@ -337,6 +364,7 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
               for (final e in _usageBy.entries) e.key: e.value.toJson(),
             },
             'cached': _cachedBy,
+            if (_batchFullBy.isNotEmpty) 'batch': _batchFullBy,
           }));
     }
   }
@@ -365,6 +393,7 @@ class ClaudeSettings extends ChangeNotifier implements CloudSettings {
     if (usageBy != null) {
       _usageBy = {...usageBy};
       _cachedBy = {};
+      _batchFullBy = {};
     }
     _loading = Future.value();
     notifyListeners();
