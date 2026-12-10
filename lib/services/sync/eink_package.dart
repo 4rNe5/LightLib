@@ -1,10 +1,12 @@
-// Books for the e-ink reader (eink/) when it has no network: the web
-// makes one zip of the books chosen - their files, small covers, and
-// where each was read last on the account - and the reader takes it
-// from its storage, copied there over USB. One way only: what is read
-// on the reader stays there.
+// Books for the e-ink reader (eink/) when it has no network: one zip of
+// the books chosen - their files, small covers, and where each was read
+// last - which the reader takes from its storage, copied there over
+// USB. One way only: what is read on the reader stays there. The web
+// makes it from the account (a book the browser has is not fetched
+// again: [AccountEinkSource]); a phone from its own library, with no
+// network at all (eink_device_package.dart).
 //
-// A book with translations on the account goes as its translated copy
+// A book with translations goes as its translated copy
 // (translated_epub_build.dart: each paragraph replaced where there is a
 // translation, the original where there is none) under the same name, so
 // the reader keeps it as the same book; a later package brings the copy
@@ -106,47 +108,80 @@ Map<String, Object?> einkLibraryJson(
       ],
     };
 
-/// The zip of [books] (EPUB only) from [remote]. [onProgress] hears each
-/// book as it comes (done of total). Books already compressed are stored
-/// as they are, so making it costs no more than fetching them. With
-/// [translateTo] (a language code) a book with translations in it goes
-/// translated ([style] preferred, see [einkTranslationsFor]).
-Future<Uint8List> einkPackage(
-  SyncRemote remote,
-  List<RemoteBook> books, {
+/// Where a package's books come from: the account (the web, by default)
+/// or this device's library ([einkPackageOnDevice] in
+/// eink_device_package.dart). Null from [file] leaves the book out.
+abstract class EinkSource {
+  /// The book's file, as it is.
+  Future<Uint8List?> file(RemoteBook book);
+
+  /// The translations it would go with, or null for the original.
+  Future<EinkTranslationSet?> translations(RemoteBook book);
+
+  /// A small JPEG of its cover, or null.
+  Future<Uint8List?> cover(RemoteBook book);
+}
+
+/// A book's translations into [lang], by [TranslationCache.keyFor] of the
+/// source text.
+class EinkTranslationSet {
+  const EinkTranslationSet(this.lang, this.entries);
+  final String lang;
+  final Map<String, String> entries;
+}
+
+/// What went into a package.
+class EinkPackageReport {
+  const EinkPackageReport(this.books, this.translated, this.missing);
+
+  /// Books in it.
+  final int books;
+
+  /// Of those, the ones that went translated.
+  final Map<String, EinkTranslated> translated;
+
+  /// Titles of the books left out: their file could not be read.
+  final List<String> missing;
+}
+
+/// Writes the package of [books] (EPUB only) from [source] into [out],
+/// one book at a time: a book's file is held only while it is written.
+/// [onProgress] hears each book as it comes (done of total). Files are
+/// stored as they are (an EPUB is a zip already), so making it costs no
+/// more than reading them.
+Future<EinkPackageReport> writeEinkPackage(
+  OutputStream out,
+  List<RemoteBook> books,
+  Map<String, RemoteProgress> progress,
+  EinkSource source, {
   void Function(int done, int total)? onProgress,
   DateTime? now,
-  String? translateTo,
-  String style = 'shared',
 }) async {
   final at = now ?? DateTime.now();
   final epubs = [
     for (final b in books)
       if (b.format.toLowerCase() == 'epub') b,
   ];
-  final progress = {
-    for (final p in await remote.progress()) p.md5: p,
-  };
-  final index = translateTo == null
-      ? const <RemoteTranslations>[]
-      : await remote.translationIndex();
-  final archive = Archive();
+  final zip = ZipEncoder()..startEncode(out);
+  void add(String name, List<int> bytes) =>
+      zip.add(ArchiveFile.bytes('$einkPackageFolder/$name', bytes)
+        ..compression = CompressionType.none);
   final withCover = <String>{};
   final translated = <String, EinkTranslated>{};
   final sizes = <String, int>{};
+  final included = <RemoteBook>[];
+  final missing = <String>[];
   for (var i = 0; i < epubs.length; i++) {
     onProgress?.call(i, epubs.length);
     final b = epubs[i];
-    var bytes = await remote.downloadBook(b.md5, 'epub');
-    final set = translateTo == null
-        ? null
-        : einkTranslationsFor(index, b.md5, translateTo, style);
-    if (set != null) {
-      final entries =
-          await remote.translationEntries(b.md5, set.lang, set.style);
-      final original = bytes;
-      final copy = await runHeavy(() => buildTranslatedEpub(original, entries,
-          languageCode: set.lang));
+    var bytes = await source.file(b);
+    if (bytes == null) {
+      missing.add(b.title.isEmpty ? b.fileName : b.title);
+      continue;
+    }
+    final set = await source.translations(b);
+    if (set != null && set.entries.isNotEmpty) {
+      final copy = await _translatedCopy(bytes, set.entries, set.lang);
       if (copy != null && copy.translated > 0) {
         bytes = copy.bytes;
         translated[b.md5] =
@@ -154,21 +189,118 @@ Future<Uint8List> einkPackage(
       }
     }
     sizes[b.md5] = bytes.length;
-    archive.add(ArchiveFile.bytes('$einkPackageFolder/books/${b.md5}.epub', bytes)
-      ..compression = CompressionType.none);
-    final cover = b.hasCover ? await remote.downloadCover(b.md5) : null;
+    add('books/${b.md5}.epub', bytes);
+    final cover = await source.cover(b);
     if (cover != null && cover.isNotEmpty) {
-      archive.add(
-          ArchiveFile.bytes('$einkPackageFolder/covers/${b.md5}.jpg', cover)
-            ..compression = CompressionType.none);
+      add('covers/${b.md5}.jpg', cover);
       withCover.add(b.md5);
     }
+    included.add(b);
   }
   onProgress?.call(epubs.length, epubs.length);
-  final json = const JsonEncoder.withIndent(' ')
-      .convert(einkLibraryJson(epubs, progress, withCover, at,
-          translated: translated, sizes: sizes));
-  archive.add(ArchiveFile.bytes(
-      '$einkPackageFolder/library.json', utf8.encode(json)));
-  return ZipEncoder().encodeBytes(archive);
+  final json = const JsonEncoder.withIndent(' ').convert(einkLibraryJson(
+      included, progress, withCover, at,
+      translated: translated, sizes: sizes));
+  zip.add(ArchiveFile.bytes('$einkPackageFolder/library.json', utf8.encode(json)));
+  zip.endEncode();
+  return EinkPackageReport(included.length, translated, missing);
+}
+
+/// [bytes] translated, off the thread frames are drawn on (a function of
+/// its own: what goes to the isolate is these three, not the zip's sink).
+Future<TranslatedEpub?> _translatedCopy(
+        Uint8List bytes, Map<String, String> entries, String lang) =>
+    runHeavy(() => buildTranslatedEpub(bytes, entries, languageCode: lang));
+
+/// The package from the account, as the web makes it: a book's file from
+/// [localFile] when the browser has it (no need to fetch it again), else
+/// fetched; translations from the account, with what [localTranslations]
+/// has here besides.
+class AccountEinkSource implements EinkSource {
+  AccountEinkSource(this.remote, this.index,
+      {this.translateTo,
+      this.style = 'shared',
+      this.localFile,
+      this.localTranslations});
+
+  final SyncRemote remote;
+  final List<RemoteTranslations> index;
+  final String? translateTo;
+  final String style;
+  final Future<Uint8List?> Function(RemoteBook book)? localFile;
+  final Future<Map<String, String>?> Function(
+      RemoteBook book, String lang, String style)? localTranslations;
+
+  /// Books read from here, not fetched (tests).
+  final fromHere = <String>[];
+
+  @override
+  Future<Uint8List?> file(RemoteBook book) async {
+    final here = await localFile?.call(book).catchError((_) => null);
+    if (here != null && here.isNotEmpty) {
+      fromHere.add(book.md5);
+      return here;
+    }
+    return remote.downloadBook(book.md5, 'epub');
+  }
+
+  @override
+  Future<EinkTranslationSet?> translations(RemoteBook book) async {
+    final lang = translateTo;
+    if (lang == null) return null;
+    final set = einkTranslationsFor(index, book.md5, lang, style);
+    final entries = <String, String>{
+      if (set != null)
+        ...await remote.translationEntries(book.md5, set.lang, set.style),
+    };
+    final here = await localTranslations
+        ?.call(book, lang, set?.style ?? style)
+        .catchError((_) => null);
+    // What was translated here and not sent yet; where both have a
+    // paragraph, this side's stands, as sync has it.
+    if (here != null) entries.addAll(here);
+    return entries.isEmpty ? null : EinkTranslationSet(lang, entries);
+  }
+
+  @override
+  Future<Uint8List?> cover(RemoteBook book) async =>
+      book.hasCover ? remote.downloadCover(book.md5) : null;
+}
+
+/// The zip of [books] (EPUB only) from [remote], in memory (the web saves
+/// it as a download). With [translateTo] (a language code) a book with
+/// translations goes translated ([style] preferred, see
+/// [einkTranslationsFor]). [localFile] / [localTranslations]: what the
+/// browser has already (see [AccountEinkSource]).
+Future<Uint8List> einkPackage(
+  SyncRemote remote,
+  List<RemoteBook> books, {
+  void Function(int done, int total)? onProgress,
+  DateTime? now,
+  String? translateTo,
+  String style = 'shared',
+  Future<Uint8List?> Function(RemoteBook book)? localFile,
+  Future<Map<String, String>?> Function(
+          RemoteBook book, String lang, String style)?
+      localTranslations,
+}) async {
+  final progress = {
+    for (final p in await remote.progress()) p.md5: p,
+  };
+  final index = translateTo == null
+      ? const <RemoteTranslations>[]
+      : await remote.translationIndex();
+  final out = OutputMemoryStream();
+  await writeEinkPackage(
+      out,
+      books,
+      progress,
+      AccountEinkSource(remote, index,
+          translateTo: translateTo,
+          style: style,
+          localFile: localFile,
+          localTranslations: localTranslations),
+      onProgress: onProgress,
+      now: now);
+  return out.getBytes();
 }

@@ -4792,91 +4792,145 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'E-ink reader (USB)'**
-  String get webEinkTitle;
+  String get einkUsbTitle;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.'**
-  String get webEinkHint;
+  String get einkUsbHint;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Books being read'**
-  String get webEinkReading;
+  String get einkUsbReading;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'All'**
-  String get webEinkAll;
+  String get einkUsbAll;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'None'**
-  String get webEinkNone;
+  String get einkUsbNone;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Books: {count} · {size}'**
-  String webEinkSelected(int count, String size);
+  String einkUsbSelected(int count, String size);
 
   /// Web settings: switch - books with translations go to the e-ink reader translated
   ///
   /// In en, this message translates to:
   /// **'Translated copy where there is one'**
-  String get webEinkTranslated;
+  String get einkUsbTranslated;
 
   /// Web settings: what the e-ink translated-copy switch does
   ///
   /// In en, this message translates to:
   /// **'Books translated on your account go translated (untranslated paragraphs stay in the original).'**
-  String get webEinkTranslatedHint;
+  String get einkUsbTranslatedHint;
 
   /// Web settings: how much of a book the account has translated
   ///
   /// In en, this message translates to:
   /// **'translated: {count} paragraphs'**
-  String webEinkParagraphs(int count);
+  String einkUsbParagraphs(int count);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Make zip'**
-  String get webEinkMake;
+  String get einkUsbMake;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
-  /// **'Fetching books {done}/{total}'**
-  String webEinkMaking(int done, int total);
+  /// **'Packing books {done}/{total}'**
+  String einkUsbMaking(int done, int total);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'{name} is saved. Copy it to the reader as it is.'**
-  String webEinkDone(String name);
+  String einkUsbDone(String name);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Could not make the zip: {error}'**
-  String webEinkFailed(String error);
+  String einkUsbFailed(String error);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'The account has no books here yet. Sync first.'**
-  String get webEinkEmpty;
+  String get einkUsbEmpty;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Sign in under Sync first.'**
-  String get webEinkSignIn;
+  String get einkUsbSignIn;
+
+  /// App settings: making a zip of this phone's books for the e-ink reader without a network
+  ///
+  /// In en, this message translates to:
+  /// **'For an e-ink reader without a network, made from the books on this phone - nothing is downloaded. 1. Choose books and make a zip (saved in the phone\'s Download folder). 2. Copy it as it is to the top of the reader\'s storage (or its Download folder), over USB through a computer or with an OTG cable. 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.'**
+  String get einkUsbHintDevice;
+
+  /// App settings: what the e-ink translated-copy switch does
+  ///
+  /// In en, this message translates to:
+  /// **'Books with translations saved on this phone go translated (untranslated paragraphs stay in the original).'**
+  String get einkUsbTranslatedHintDevice;
+
+  /// App settings: the e-ink zip has no books to choose from
+  ///
+  /// In en, this message translates to:
+  /// **'No EPUB books on this phone yet.'**
+  String get einkUsbEmptyDevice;
+
+  /// App settings: where the e-ink zip was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in Download as {name}.'**
+  String einkUsbSavedDownloads(String name);
+
+  /// App settings: the e-ink zip could not go to Download
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in the app\'s folder ({path}). Share it to move it elsewhere.'**
+  String einkUsbSavedApp(String path);
+
+  /// App settings: share the e-ink zip just made
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get einkUsbShare;
+
+  /// Settings: books the e-ink zip could not take
+  ///
+  /// In en, this message translates to:
+  /// **'Left out (file not readable): {titles}'**
+  String einkUsbMissing(String titles);
+
+  /// Settings: filter the books of the e-ink zip
+  ///
+  /// In en, this message translates to:
+  /// **'Title or author'**
+  String get einkUsbFilter;
+
+  /// App settings: the row that opens the e-ink zip page
+  ///
+  /// In en, this message translates to:
+  /// **'Zip of this phone\'s books for a reader without a network'**
+  String get einkUsbTile;
 }
 
 class _AppLocalizationsDelegate

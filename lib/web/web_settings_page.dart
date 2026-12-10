@@ -93,7 +93,7 @@ class _WebSettingsPageState extends State<WebSettingsPage> {
         _Section.sync => l10n.syncTitle,
         _Section.translation => l10n.webSectionTranslation,
         _Section.gemini => l10n.translationEngine,
-        _Section.eink => l10n.webEinkTitle,
+        _Section.eink => l10n.einkUsbTitle,
         _Section.storage => l10n.webStorage,
       };
 

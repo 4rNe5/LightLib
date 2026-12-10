@@ -2706,59 +2706,95 @@ class AppLocalizationsEn extends AppLocalizations {
       'The same settings as Aa in the reader: what is changed here is how every book opens.';
 
   @override
-  String get webEinkTitle => 'E-ink reader (USB)';
+  String get einkUsbTitle => 'E-ink reader (USB)';
 
   @override
-  String get webEinkHint =>
+  String get einkUsbHint =>
       'For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.';
 
   @override
-  String get webEinkReading => 'Books being read';
+  String get einkUsbReading => 'Books being read';
 
   @override
-  String get webEinkAll => 'All';
+  String get einkUsbAll => 'All';
 
   @override
-  String get webEinkNone => 'None';
+  String get einkUsbNone => 'None';
 
   @override
-  String webEinkSelected(int count, String size) {
+  String einkUsbSelected(int count, String size) {
     return 'Books: $count · $size';
   }
 
   @override
-  String get webEinkTranslated => 'Translated copy where there is one';
+  String get einkUsbTranslated => 'Translated copy where there is one';
 
   @override
-  String get webEinkTranslatedHint =>
+  String get einkUsbTranslatedHint =>
       'Books translated on your account go translated (untranslated paragraphs stay in the original).';
 
   @override
-  String webEinkParagraphs(int count) {
+  String einkUsbParagraphs(int count) {
     return 'translated: $count paragraphs';
   }
 
   @override
-  String get webEinkMake => 'Make zip';
+  String get einkUsbMake => 'Make zip';
 
   @override
-  String webEinkMaking(int done, int total) {
-    return 'Fetching books $done/$total';
+  String einkUsbMaking(int done, int total) {
+    return 'Packing books $done/$total';
   }
 
   @override
-  String webEinkDone(String name) {
+  String einkUsbDone(String name) {
     return '$name is saved. Copy it to the reader as it is.';
   }
 
   @override
-  String webEinkFailed(String error) {
+  String einkUsbFailed(String error) {
     return 'Could not make the zip: $error';
   }
 
   @override
-  String get webEinkEmpty => 'The account has no books here yet. Sync first.';
+  String get einkUsbEmpty => 'The account has no books here yet. Sync first.';
 
   @override
-  String get webEinkSignIn => 'Sign in under Sync first.';
+  String get einkUsbSignIn => 'Sign in under Sync first.';
+
+  @override
+  String get einkUsbHintDevice =>
+      'For an e-ink reader without a network, made from the books on this phone - nothing is downloaded. 1. Choose books and make a zip (saved in the phone\'s Download folder). 2. Copy it as it is to the top of the reader\'s storage (or its Download folder), over USB through a computer or with an OTG cable. 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.';
+
+  @override
+  String get einkUsbTranslatedHintDevice =>
+      'Books with translations saved on this phone go translated (untranslated paragraphs stay in the original).';
+
+  @override
+  String get einkUsbEmptyDevice => 'No EPUB books on this phone yet.';
+
+  @override
+  String einkUsbSavedDownloads(String name) {
+    return 'Saved in Download as $name.';
+  }
+
+  @override
+  String einkUsbSavedApp(String path) {
+    return 'Saved in the app\'s folder ($path). Share it to move it elsewhere.';
+  }
+
+  @override
+  String get einkUsbShare => 'Share';
+
+  @override
+  String einkUsbMissing(String titles) {
+    return 'Left out (file not readable): $titles';
+  }
+
+  @override
+  String get einkUsbFilter => 'Title or author';
+
+  @override
+  String get einkUsbTile =>
+      'Zip of this phone\'s books for a reader without a network';
 }
