@@ -39,6 +39,7 @@ import 'package:openlib/ui/components/book_opening.dart';
 import 'package:openlib/ui/home_page.dart';
 import 'package:openlib/ui/mylibrary_page.dart';
 import 'package:openlib/ui/search_page.dart';
+import 'package:openlib/ui/eink_export_page.dart';
 import 'package:openlib/ui/settings_page.dart';
 import 'package:openlib/ui/themes.dart';
 
@@ -444,6 +445,37 @@ void main() {
           _app(key: UniqueKey(), const _Shell(tab: 1, page: SearchPage())));
       await _settle(tester);
       await _save(tester, '${screen.name}_8_search');
+    });
+  }
+
+  for (final screen in [_phone, _unfolded]) {
+    testWidgets('e-ink zip: ${screen.name}', (tester) async {
+      _use(tester, screen);
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        final books = await _seed();
+        // The files the page lists (only their size is read).
+        final dir = Directory('/tmp/lightlib_shots/app/books')
+          ..createSync(recursive: true);
+        await MyLibraryDb.instance
+            .savePreference('bookStorageDirectory', dir.path);
+        for (var i = 0; i < books.length; i++) {
+          File('${dir.path}/${books[i].getFileName()}')
+              .writeAsBytesSync(List.filled((3 + i * 2) * 1024 * 1024 ~/ 4, 0));
+        }
+      });
+      await tester.pumpWidget(_app(key: UniqueKey(), const EinkExportPage()));
+      // (The page reads the books and their places from the database.)
+      for (var i = 0;
+          i < 40 && find.byKey(const ValueKey('einkUsbReading')).evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('einkUsbReading')));
+      await _settle(tester);
+      await _save(tester, '${screen.name}_9_eink_zip');
     });
   }
 
