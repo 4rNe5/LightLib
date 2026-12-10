@@ -297,6 +297,20 @@ void main() {
       again.dispose();
     });
 
+    test('a kept answer comes after a turn of the event loop', () async {
+      final api = _Batches((p) => _said('kept'));
+      final c = client(api);
+      await c.generate(system: 's', user: 'u');
+      // A frame due now is drawn before the answer is handed over: a
+      // book's every request answered from what was kept must not run
+      // its checks back to back (the app froze on six books).
+      var turned = false;
+      Timer.run(() => turned = true);
+      await c.generate(system: 's', user: 'u');
+      expect(turned, isTrue);
+      c.dispose();
+    });
+
     test('a batch still running after a restart is waited for', () async {
       final api = _Batches((p) => _said('late'));
       // (Closed before it asks how the batch is doing.)

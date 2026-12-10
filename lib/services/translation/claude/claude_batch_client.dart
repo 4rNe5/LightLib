@@ -20,6 +20,7 @@ import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 
 // Project imports:
+import 'package:openlib/services/heavy_work.dart';
 import 'package:openlib/services/logger.dart';
 import 'package:openlib/services/storage/app_files.dart';
 import 'package:openlib/services/translation/claude/claude_api.dart';
@@ -153,14 +154,8 @@ class ClaudeBatchClient extends ChangeNotifier implements CloudClient {
           final answers =
               await AppFiles.instance.readString(await _answersPath());
           if (answers != null) {
-            final raw = jsonDecode(answers);
-            if (raw is Map) {
-              _answers = {
-                for (final e in raw.entries)
-                  if (e.value is Map)
-                    '${e.key}': Map<String, Object?>.from(e.value as Map),
-              };
-            }
+            // (Megabytes for a few books: read off the UI thread.)
+            _answers = await runHeavy(_answersReader(answers));
           }
         } catch (e) {
           _logger.warning('Batch state not read', tag: 'ClaudeBatch', error: e);
@@ -182,8 +177,8 @@ class ClaudeBatchClient extends ChangeNotifier implements CloudClient {
 
   Future<void> _saveAnswers() async {
     try {
-      await AppFiles.instance
-          .writeString(await _answersPath(), jsonEncode(_answers));
+      await AppFiles.instance.writeString(await _answersPath(),
+          await runHeavy(_answersWriter(Map.of(_answers))));
     } catch (e) {
       _logger.warning('Batch answers not saved', tag: 'ClaudeBatch', error: e);
     }
@@ -218,7 +213,13 @@ class ClaudeBatchClient extends ChangeNotifier implements CloudClient {
     );
     final id = claudeBatchId(body);
     final kept = _answers[id];
-    if (kept != null) return claudeResult(kept);
+    if (kept != null) {
+      // (After a turn of the event loop: a book's every request answered
+      // at once from what was kept would run all their checks back to
+      // back, with no frame drawn in between.)
+      await Future<void>.delayed(Duration.zero);
+      return claudeResult(kept);
+    }
     final answer = Completer<GeminiResult>();
     final inBatch = _sent[id] ??
         (_batches.any((b) => b.requestIds.contains(id))
@@ -414,8 +415,12 @@ class ClaudeBatchClient extends ChangeNotifier implements CloudClient {
     });
     await _saveAnswers();
     await _saveState();
+    // One request's answer at a time, each after a turn of the event loop
+    // (its checks run as it is handed over), so the screen keeps being
+    // drawn while a whole batch is read back.
     for (final d in deliver) {
       d();
+      await Future<void>.delayed(Duration.zero);
     }
     notifyListeners();
   }
@@ -473,3 +478,19 @@ class ClaudeBatchClient extends ChangeNotifier implements CloudClient {
     super.dispose();
   }
 }
+
+// The work sent to another isolate is made here, outside any method: a
+// closure made in an async method holds that method's state, which
+// cannot be sent.
+Map<String, Map<String, Object?>> Function() _answersReader(String text) => () {
+      final raw = jsonDecode(text);
+      return <String, Map<String, Object?>>{
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (e.value is Map)
+              '${e.key}': Map<String, Object?>.from(e.value as Map),
+      };
+    };
+
+String Function() _answersWriter(Map<String, Map<String, Object?>> answers) =>
+    () => jsonEncode(answers);
