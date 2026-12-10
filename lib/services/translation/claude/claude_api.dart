@@ -81,6 +81,11 @@ const claudeModels = <ClaudeModel>[
       quiet: ClaudeQuiet.never),
 ];
 
+/// The model that reads a book whole for its glossary, whichever one
+/// translates: on book 3 Haiku named the same people as Sonnet, for $0.013
+/// against $0.26 (CLAUDE.md, "Claude").
+final claudeGlossaryModel = claudeModelFor('claude-haiku-5-5');
+
 ClaudeModel claudeModelFor(String? id) => claudeModels
     .firstWhere((m) => m.id == id, orElse: () => claudeModels.first);
 

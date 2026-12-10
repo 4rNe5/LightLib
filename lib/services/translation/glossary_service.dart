@@ -100,9 +100,21 @@ class GlossaryService extends ChangeNotifier {
   }) async {
     final current = await load(bookFile);
     if (current.complete) {
-      return current.version < BookGlossary.currentVersion
-          ? upgrade(bookFile: bookFile, bookPath: bookPath)
-          : current;
+      if (current.version < BookGlossary.currentVersion) {
+        return upgrade(bookFile: bookFile, bookPath: bookPath);
+      }
+      // Made before how the characters speak was read: read now, once.
+      if (translator is CloudTranslator &&
+          translator.speechTable &&
+          current.speech.isEmpty &&
+          _speechTried.add(bookFile)) {
+        return _making[bookFile] ??=
+            _addSpeech(bookFile, bookPath, translator, current)
+                .whenComplete(() {
+          _making.remove(bookFile);
+        });
+      }
+      return current;
     }
     return make(
         bookFile: bookFile,
@@ -177,6 +189,41 @@ class GlossaryService extends ChangeNotifier {
     );
   }
 
+  /// Books whose speech was read for this run already (found or not).
+  final Set<String> _speechTried = {};
+
+  Future<BookGlossary> _addSpeech(String bookFile, String bookPath,
+      CloudTranslator engine, BookGlossary current) async {
+    final survey = await _survey(bookPath);
+    if (survey.text.isEmpty) return current;
+    final speech = await _readSpeech(engine, survey);
+    if (speech == null || speech.isEmpty) return current;
+    // (The reader may have edited it meanwhile.)
+    final now = await load(bookFile);
+    final glossary = now.copyWith(speech: speech);
+    await save(bookFile, glossary);
+    _logger.info('Speech read', tag: 'Glossary',
+        metadata: {'book': bookFile, 'pairs': speech.length});
+    return glossary;
+  }
+
+  /// How the book's characters speak to each other, read a part at a
+  /// time ([speechPairsFrom]); null when no part was answered.
+  Future<List<SpeechPair>?> _readSpeech(
+      CloudTranslator engine, BookSurvey survey) async {
+    final answers = <String>[];
+    for (final chunk in bookAnalysisChunks(survey.text)) {
+      final answer = await engine.analyse(
+          system: speechPairsInstructions,
+          user: chunk,
+          schema: speechPairsSchema,
+          maxOutputTokens: 4096);
+      if (answer == null) break;
+      answers.add(answer);
+    }
+    return answers.isEmpty ? null : speechPairsFrom(answers);
+  }
+
   /// A glossary made by an earlier version, set right from the book's
   /// own text ([upgradeGlossary]); no model is asked.
   Future<BookGlossary> upgrade(
@@ -226,12 +273,16 @@ class GlossaryService extends ChangeNotifier {
     // to (a place, an item, a spell), and how they are read.
     var whole = 0;
     var cutShort = false;
+    List<SpeechPair>? speech;
     if (translator is CloudTranslator && survey.text.isNotEmpty) {
       final read = await _readWhole(translator, survey);
       whole = read.entries.length;
       cutShort = read.cutShort;
       entries.addAll(read.entries);
       answered = read.entries.isNotEmpty;
+      if (translator.speechTable && answered && !cutShort) {
+        speech = await _readSpeech(translator, survey);
+      }
     }
     final candidates = unnamedCandidates(survey, entries);
     if (survey.candidates.isEmpty && entries.isEmpty) return old;
@@ -239,11 +290,15 @@ class GlossaryService extends ChangeNotifier {
     for (var i = 0; i < candidates.length; i += glossaryRequestSize) {
       final chunk = candidates.sublist(
           i, (i + glossaryRequestSize).clamp(0, candidates.length));
-      final answer = await translator.complete(glossaryPrompt(chunk),
-          maxTokens: 36 * chunk.length + 48,
-          // Not with the instructions as a system message: measured, the
-          // model then names and sorts the entries worse.
-          priority: priority);
+      final prompt = glossaryPrompt(chunk);
+      final maxTokens = 36 * chunk.length + 48;
+      // Not with the instructions as a system message: measured, the
+      // model then names and sorts the entries worse.
+      final answer = translator is CloudTranslator
+          ? await translator.completeForGlossary(prompt,
+              maxTokens: maxTokens, priority: priority)
+          : await translator.complete(prompt,
+              maxTokens: maxTokens, priority: priority);
       if (answer == null) break;
       answered = true;
       asked = true;
@@ -264,7 +319,8 @@ class GlossaryService extends ChangeNotifier {
             .copyWith(
                 narration: survey.narration,
                 hero: survey.hero,
-                complete: !unfinished),
+                complete: !unfinished,
+                speech: speech),
         survey.text);
     _logger.info('Glossary made', tag: 'Glossary', metadata: {
       'book': bookFile,
@@ -276,6 +332,7 @@ class GlossaryService extends ChangeNotifier {
       'names': glossary.entries.where((e) => e.isName).length,
       'narration': glossary.narration.name,
       'hero': glossary.hero,
+      'speechPairs': glossary.speech.length,
       'ms': watch.elapsedMilliseconds,
     });
     await save(bookFile, glossary);
