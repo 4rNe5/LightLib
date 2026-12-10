@@ -144,6 +144,9 @@ class ClaudeClient implements CloudClient {
     }
   }
 
+  /// This client asking [model] whatever the reader chose.
+  CloudClient withModel(ClaudeModel model) => _ClaudeAs(this, model);
+
   /// One small request, to see whether [apiKey] works ([workspace]: for
   /// a key that is not tied to one).
   Future<GeminiResult> test(
@@ -156,4 +159,27 @@ class ClaudeClient implements CloudClient {
         apiKey: apiKey,
         workspace: workspace,
       );
+}
+
+/// [inner] with its model fixed.
+class _ClaudeAs implements CloudClient {
+  _ClaudeAs(this.inner, this.model);
+  final ClaudeClient inner;
+  final ClaudeModel model;
+
+  @override
+  Future<GeminiResult> generate({
+    required String system,
+    required String user,
+    Map<String, Object?>? schema,
+    int? maxOutputTokens,
+    int paragraphs = 0,
+  }) =>
+      inner.generate(
+          system: system,
+          user: user,
+          schema: schema,
+          maxOutputTokens: maxOutputTokens,
+          paragraphs: paragraphs,
+          model: model);
 }

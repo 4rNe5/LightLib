@@ -2797,4 +2797,108 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get einkUsbTile =>
       'Zip of this phone\'s books for a reader without a network';
+
+  @override
+  String get batchTranslate => 'Batch translate';
+
+  @override
+  String get batchTranslateChoiceTitle => 'How to translate';
+
+  @override
+  String get batchTranslateRealtime => 'Now (real time)';
+
+  @override
+  String get batchTranslateRealtimeHint =>
+      'Readable as each part is translated. Full price.';
+
+  @override
+  String get batchTranslateBatch => 'Batch (half price)';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'Claude\'s Batch API: half the cost, usually done within an hour (24 h at most). You\'re notified when it\'s done.';
+
+  @override
+  String get batchNeedsClaude =>
+      'Batch translation needs Claude with an API key.';
+
+  @override
+  String batchQueued(int count) {
+    return '$count books queued for batch translation';
+  }
+
+  @override
+  String get batchQueueTitle => 'Batch translation';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return 'Batch translating $count books';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return '$done of $total requests answered';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return 'Sending $count requests';
+  }
+
+  @override
+  String get batchTranslationPreparing => 'Preparing glossaries and requests';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return 'Batch translation finished · $count books';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '$count paragraphs left untranslated';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total paragraphs';
+  }
+
+  @override
+  String get batchStageQueued => 'Queued';
+
+  @override
+  String get batchStagePreparing => 'Making glossary';
+
+  @override
+  String get batchStageTranslating => 'In a batch';
+
+  @override
+  String get batchStageDone => 'Done';
+
+  @override
+  String get batchStageFailed => 'Failed';
+
+  @override
+  String get batchStageCanceled => 'Canceled';
+
+  @override
+  String get batchCancelAll => 'Stop all';
+
+  @override
+  String get batchCancelAllConfirm =>
+      'Requests already answered are still billed and kept. The rest is canceled.';
+
+  @override
+  String get batchClearFinished => 'Clear finished';
+
+  @override
+  String get batchFinishRest => 'Translate the rest now';
+
+  @override
+  String batchSaved(String amount) {
+    return 'Saved $amount today with batches';
+  }
+
+  @override
+  String get batchApiError => 'Could not reach the Batch API. Retrying.';
 }

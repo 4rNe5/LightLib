@@ -163,6 +163,27 @@ enum Narration {
           orElse: () => Narration.unknown);
 }
 
+/// How one character speaks to another in the book's dialogue: [from]
+/// and [to] as the book writes them (Japanese, no honorific), [level]
+/// 반말, 존댓말 or 섞임.
+class SpeechPair {
+  const SpeechPair({required this.from, required this.to, required this.level});
+  final String from;
+  final String to;
+  final String level;
+
+  static const levels = {'반말', '존댓말', '섞임'};
+
+  Map<String, Object?> toJson() => {'from': from, 'to': to, 'level': level};
+  static SpeechPair? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final from = '${raw['from'] ?? ''}', to = '${raw['to'] ?? ''}';
+    final level = '${raw['level'] ?? ''}';
+    if (from.isEmpty || to.isEmpty || !levels.contains(level)) return null;
+    return SpeechPair(from: from, to: to, level: level);
+  }
+}
+
 class BookGlossary {
   const BookGlossary({
     required this.entries,
@@ -170,7 +191,14 @@ class BookGlossary {
     this.narration = Narration.unknown,
     this.hero,
     this.version = currentVersion,
+    this.speech = const [],
   });
+
+  /// Who speaks to whom how ([speechPairsFrom]): kept to the same 반말 or
+  /// 존댓말 over the whole book and its series. On book 3, Sonnet with
+  /// such a table read better than without, 42 : 24 (CLAUDE.md, "More
+  /// context").
+  final List<SpeechPair> speech;
 
   /// How glossaries are made now. One made before (version 1) may hold a
   /// given name cut in two (준 타로), a school spelled by its reading
@@ -207,6 +235,7 @@ class BookGlossary {
     Narration? narration,
     String? hero,
     int? version,
+    List<SpeechPair>? speech,
   }) =>
       BookGlossary(
         entries: entries ?? this.entries,
@@ -214,7 +243,30 @@ class BookGlossary {
         narration: narration ?? this.narration,
         hero: hero ?? this.hero,
         version: version ?? this.version,
+        speech: speech ?? this.speech,
       );
+
+  /// What a request is told of [speech], every name as this glossary
+  /// writes it in Korean - never the book's Japanese with an honorific,
+  /// which a model then leaves in its answer (歌原さん → 歌原さん은). A
+  /// pair one of whose names the glossary has no Korean for is left out.
+  /// Null when nothing is left.
+  String? get speechNote {
+    final korean = {
+      for (final e in entries)
+        if (e.kind == GlossaryKind.person && e.target.isNotEmpty)
+          e.source: e.target,
+    };
+    final lines = <String>{
+      for (final p in speech)
+        if (korean[p.from] != null && korean[p.to] != null)
+          '${korean[p.from]} → ${korean[p.to]}: ${p.level}',
+    };
+    if (lines.isEmpty) return null;
+    return 'How the characters speak to each other (반말 = plain speech, '
+        '존댓말 = polite speech, 섞임 = it changes) - keep each pair so '
+        'unless the scene itself changes it:\n${lines.take(60).join('\n')}';
+  }
 
   /// What a request is told about the narration, in its words for Korean.
   String? get narrationNote {
@@ -280,6 +332,7 @@ class BookGlossary {
         'narration': narration.name,
         if (hero != null) 'hero': hero,
         'entries': [for (final e in entries) e.toJson()],
+        if (speech.isNotEmpty) 'speech': [for (final p in speech) p.toJson()],
       };
 
   static BookGlossary fromJson(Object? raw) {
@@ -292,6 +345,12 @@ class BookGlossary {
       hero: raw['hero'] is String ? raw['hero'] as String : null,
       entries: list is List
           ? list.map(GlossaryEntry.fromJson).whereType<GlossaryEntry>().toList()
+          : const [],
+      speech: raw['speech'] is List
+          ? (raw['speech'] as List)
+              .map(SpeechPair.fromJson)
+              .whereType<SpeechPair>()
+              .toList()
           : const [],
     );
   }
@@ -363,6 +422,7 @@ const _notHiraganaNames = {
   'あなた', 'おまえ', 'あんた', 'きみ', 'だれ', 'どなた', 'かれ', 'かのじょ',
   'じぶん', 'おきゃく', 'おじょう', 'おく', 'おかみ', 'だんな', 'むすめ',
   'むすこ', 'おいしゃ', 'おまわり', 'その', 'この', 'あの', 'どの', 'した',
+  'いた', 'いて', 'きた', 'して',
   'れた', 'った', 'ない', 'いる', 'ある', 'する', 'なる', 'という', 'こちら',
   'そちら', 'あちら', 'どちら', 'ごくろう', 'おつかれ', 'おせわ', 'ひと',
   'こども', 'あか', 'ぼっ', 'おぼっ', 'いも', 'あね', 'あに', 'はは', 'ちち',
@@ -434,6 +494,10 @@ const _notNames = {
   // Pronouns a character says in katakana (an accent): ワタシ, アナタ.
   'ワタシ', 'アタシ', 'アナタ', 'アンタ', 'ボク', 'オレ', 'キミ', 'オマエ',
   'ワタクシ', 'ワシ',
+  // Adverbs and everyday words written in kanji, which a model asked
+  // one line at a time took for someone (流石 = 사스가).
+  '流石', '勿論', '所謂', '矢張り', '兎に角', '折角', '一寸', '素敵', '結構',
+  '大丈夫', '普通', '本当', '当然', '一応', '全然', '絶対',
 };
 
 // What follows a name: a particle, punctuation, an honorific. A verb or
@@ -646,6 +710,59 @@ List<GlossaryEntry> knownPlaces(List<String> paragraphs, {int limit = 40}) {
 /// Hangul, a common noun it ends in translated (栄華高校 えいがこうこう →
 /// 에이가 고등학교), and a place Korean names its own way as Korean does
 /// (東京 → 도쿄).
+/// [reading] (hiragana) and the readings it may stand for, where furigana
+/// wrote small kana full size: や/ゆ/よ after a kana of the i row (じよう
+/// = じょう), つ before a consonant that doubles (いつしき = いっしき). The
+/// reading as written first; at most 16.
+List<String> readingVariants(String reading) {
+  const iRow = 'きぎしじちぢにひびぴみり';
+  const small = {'や': 'ゃ', 'ゆ': 'ゅ', 'よ': 'ょ'};
+  const doubles = 'かきくけこがぎぐげごさしすせそざじずぜぞたちつてとだぢづでどぱぴぷぺぽ';
+  final chars = reading.split('');
+  final spots = <int>[
+    for (var i = 1; i < chars.length; i++)
+      if ((small.containsKey(chars[i]) && iRow.contains(chars[i - 1])) ||
+          (chars[i] == 'つ' &&
+              i + 1 < chars.length &&
+              doubles.contains(chars[i + 1])))
+        i,
+  ].take(4).toList();
+  final out = <String>[reading];
+  for (var mask = 1; mask < 1 << spots.length; mask++) {
+    final v = List.of(chars);
+    for (var k = 0; k < spots.length; k++) {
+      if (mask & (1 << k) == 0) continue;
+      final i = spots[k];
+      v[i] = v[i] == 'つ' ? 'っ' : small[v[i]] ?? v[i];
+    }
+    final joined = v.join();
+    if (!out.contains(joined)) out.add(joined);
+  }
+  return out;
+}
+
+/// [source]'s Korean from its furigana [reading]: the reading that
+/// matches [engine] (an engine's Korean for it) among those the furigana
+/// may stand for ([readingVariants]) - the same sound first, then one
+/// that is near it; otherwise the reading as written.
+String spellReading(String source, String reading, String? engine) {
+  final literal = spellName(source, reading);
+  final bare = engine?.replaceAll(' ', '') ?? '';
+  if (bare.isEmpty || !_hangul.hasMatch(bare)) return literal;
+  final spelled = [
+    for (final v in readingVariants(_hiragana(reading)))
+      spellName(source, v),
+  ];
+  for (final s in spelled) {
+    if (s.replaceAll(' ', '') == bare) return s;
+  }
+  if (_soundsLike(bare, literal.replaceAll(' ', ''))) return literal;
+  for (final s in spelled.skip(1)) {
+    if (_soundsLike(bare, s.replaceAll(' ', ''))) return s;
+  }
+  return literal;
+}
+
 String spellName(String source, String reading) {
   final known = japanPlaceNames[source];
   if (known != null) return known;
@@ -797,6 +914,72 @@ List<String> bookAnalysisChunks(String text,
 
 /// What an engine that reads the book itself is asked: every name and
 /// special term, as the text writes it.
+/// What an engine reading the book for how its characters speak is told
+/// (a part of the book at a time, as [bookAnalysisChunks]).
+const speechPairsInstructions = '''
+You are preparing notes for translating a Japanese light novel into Korean.
+Read this part of the book and list how its characters speak TO EACH OTHER in dialogue.
+For each pair that exchanges at least two lines here, one entry per direction:
+- from, to: the names exactly as the book mostly writes them, without an honorific (しずく, not しずくちゃん).
+- level: "반말" when from speaks to to in plain forms (だ, だよ, する), "존댓말" when in polite forms (です, ます), "섞임" when it changes.
+The narrator counts as a character under the name the others call them. No pairs you are not sure of.''';
+
+const speechPairsSchema = <String, Object?>{
+  'type': 'object',
+  'properties': {
+    'pairs': {
+      'type': 'array',
+      'items': {
+        'type': 'object',
+        'properties': {
+          'from': {'type': 'string'},
+          'to': {'type': 'string'},
+          'level': {'type': 'string'},
+        },
+        'required': ['from', 'to', 'level'],
+      },
+    },
+  },
+  'required': ['pairs'],
+};
+
+/// The pairs [answers] (one per part of the book) name, each with the
+/// level most parts gave it; names with an honorific left on lose it.
+List<SpeechPair> speechPairsFrom(Iterable<String> answers) {
+  final seen = <(String, String), Map<String, int>>{};
+  String bare(String name) {
+    final m = _addressedForm.firstMatch(name.trim());
+    return (m != null && m.start > 0 ? name.substring(0, m.start) : name)
+        .trim();
+  }
+
+  for (final answer in answers) {
+    try {
+      final pairs = (jsonDecode(answer) as Map)['pairs'] as List;
+      for (final raw in pairs) {
+        if (raw is! Map) continue;
+        final from = bare('${raw['from'] ?? ''}');
+        final to = bare('${raw['to'] ?? ''}');
+        final level = '${raw['level'] ?? ''}'.trim();
+        if (from.isEmpty || to.isEmpty || from == to) continue;
+        if (!SpeechPair.levels.contains(level)) continue;
+        final count = seen[(from, to)] ??= {};
+        count[level] = (count[level] ?? 0) + 1;
+      }
+    } catch (_) {}
+  }
+  return [
+    for (final MapEntry(key: (from, to), value: count) in seen.entries)
+      SpeechPair(
+          from: from,
+          to: to,
+          level: (count.entries.toList()
+                ..sort((a, b) => b.value.compareTo(a.value)))
+              .first
+              .key),
+  ];
+}
+
 const bookAnalysisInstructions = """
 You are preparing the list of names for translating a Japanese light novel into Korean.
 Read this part of the book and list every proper name and every special term the story uses more than once: people (a family name, a given name, a full name and a nickname each as the text writes them), places, schools and organisations, named items, skills and spells. Do not list ordinary words, sound words or everyday loanwords.
@@ -907,7 +1090,7 @@ List<GlossaryEntry> parseBookAnalysis(
         // (Its Korean is a translation; the reading tells nothing.)
         target = usable ? ko.replaceAll(RegExp(r'\s+'), ' ') : null;
       } else if (kind != GlossaryKind.term) {
-        final written = c == null ? null : _nameFromBook(c);
+        final written = c == null ? null : _nameFromBook(c, usable ? ko : null);
         if (written != null) {
           target = written;
         } else if (_hiraganaOnly.hasMatch(src)) {
@@ -1199,8 +1382,20 @@ BookGlossary inheritSeries(
       }
     }
   }
+  // How two people speak to each other carries over where this volume
+  // does not say.
+  final pairs = [...glossary.speech];
+  for (final other in earlier) {
+    for (final p in other.speech) {
+      if (!text.contains(p.from) || !text.contains(p.to)) continue;
+      if (pairs.any((q) => q.from == p.from && q.to == p.to)) continue;
+      pairs.add(p);
+      changed = true;
+    }
+  }
   return changed
-      ? glossary.copyWith(entries: tidyNames(entries.values.toList()))
+      ? glossary.copyWith(
+          entries: tidyNames(entries.values.toList()), speech: pairs)
       : glossary;
 }
 
@@ -1302,7 +1497,7 @@ List<GlossaryEntry> parseGlossaryAnswer(
         ? speechText.toLowerCase()
         : null;
     if (resolvedKind != GlossaryKind.term) {
-      final written = _nameFromBook(c);
+      final written = _nameFromBook(c, target);
       if (written != null) {
         // The book says how it is read: that, written the one way names
         // are written here, and not the model's own spelling of it
@@ -1363,10 +1558,16 @@ final _hiraganaOnly = RegExp(r'^[ぁ-ゖー]+$');
 /// hiragana reading (結奈 ゆな), or writes in hiragana (しずく). Null for
 /// a name only the model can put in Korean (凜 without a reading, a
 /// katakana name such as シャーロット).
-String? _nameFromBook(GlossaryCandidate c) {
+///
+/// Furigana write small kana full size (新条 しんじよう for しんじょう,
+/// 純那 じゆんな for じゅんな): spelled as written that is 신지요, 지윤나.
+/// Given [engine] - the Korean an engine wrote for the word - the
+/// reading that matches it is spelled ([readingVariants]); without one,
+/// or when none matches, the reading as written.
+String? _nameFromBook(GlossaryCandidate c, [String? engine]) {
   final reading = c.reading;
   if (reading != null && _hiraganaOnly.hasMatch(reading)) {
-    return spellName(c.source, reading);
+    return spellReading(c.source, reading, engine);
   }
   if (reading == null && _hiraganaOnly.hasMatch(c.source)) {
     return kanaToHangul(c.source);
@@ -1382,7 +1583,7 @@ String? _nameFromBook(GlossaryCandidate c) {
 bool _addressedAsPerson(GlossaryCandidate c, String korean) {
   if (c.reading == null && _hiraganaOnly.hasMatch(c.source)) return true;
   if (c.boyHonorifics + c.girlHonorifics < 2) return false;
-  final spelled = _nameFromBook(c) ??
+  final spelled = _nameFromBook(c, korean) ??
       (_katakanaOnly.hasMatch(c.source) ? kanaToHangul(c.source) : null);
   return spelled != null &&
       _soundsLike(korean.replaceAll(' ', ''), spelled.replaceAll(' ', ''));
@@ -1540,10 +1741,33 @@ BookGlossary mergeGlossary(BookGlossary old, List<GlossaryEntry> fresh) {
     if (merged[e.source]?.edited ?? false) continue;
     merged[e.source] = e;
   }
+  _dropNameScraps(merged);
   return old.copyWith(
       entries: tidyNames(merged.values.toList()),
       complete: true,
       version: BookGlossary.currentVersion);
+}
+
+/// A name cut out of the text with a scrap of what stood beside it (様隼人
+/// of 〜様隼人, 藍那同 of 藍那同様): an entry that is another person's
+/// entry with an honorific before it or such a word after it. The
+/// reader's own entries stay.
+void _dropNameScraps(Map<String, GlossaryEntry> entries) {
+  const before = ['様', '殿', 'さん', 'くん', '君'];
+  const after = ['同', '達', '等', '様', '殿'];
+  bool person(String source) =>
+      entries[source]?.kind == GlossaryKind.person;
+  for (final e in entries.values.toList()) {
+    if (e.edited) continue;
+    final s = e.source;
+    final scrap = before.any((b) =>
+            s.length > b.length && s.startsWith(b) && person(s.substring(b.length))) ||
+        after.any((a) =>
+            s.length > a.length &&
+            s.endsWith(a) &&
+            person(s.substring(0, s.length - a.length)));
+    if (scrap) entries.remove(s);
+  }
 }
 
 /// How [paragraphs] narrate: in the first person when the narration says
@@ -1618,6 +1842,10 @@ const _youon = {
   'てぃ': '티', 'でぃ': '디', 'ふぁ': '파', 'ふぃ': '피', 'ふぇ': '페',
   'ふぉ': '포', 'うぃ': '위', 'うぇ': '웨', 'うぉ': '워', 'しぇ': '셰',
   'ちぇ': '체', 'じぇ': '제', 'つぁ': '차',
+  'ぢゃ': '자', 'ぢゅ': '주', 'ぢょ': '조', 'でゅ': '듀', 'てゅ': '튜',
+  'とぅ': '투', 'どぅ': '두', 'すぃ': '시', 'ずぃ': '지', 'いぇ': '예',
+  'ゔぁ': '바', 'ゔぃ': '비', 'ゔぇ': '베', 'ゔぉ': '보', 'くぁ': '콰',
+  'ぐぁ': '과', 'つぃ': '치', 'つぇ': '체', 'つぉ': '초',
 };
 
 String _hiragana(String s) => String.fromCharCodes(s.runes.map(

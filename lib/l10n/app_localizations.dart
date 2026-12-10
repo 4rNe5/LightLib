@@ -4931,6 +4931,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Zip of this phone\'s books for a reader without a network'**
   String get einkUsbTile;
+
+  /// Book page / library selection: translate with Claude batches
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translate'**
+  String get batchTranslate;
+
+  /// Choice of how to translate a whole book
+  ///
+  /// In en, this message translates to:
+  /// **'How to translate'**
+  String get batchTranslateChoiceTitle;
+
+  /// Choice: translate now, request by request
+  ///
+  /// In en, this message translates to:
+  /// **'Now (real time)'**
+  String get batchTranslateRealtime;
+
+  /// What real-time translation means
+  ///
+  /// In en, this message translates to:
+  /// **'Readable as each part is translated. Full price.'**
+  String get batchTranslateRealtimeHint;
+
+  /// Choice: translate with the Batch API
+  ///
+  /// In en, this message translates to:
+  /// **'Batch (half price)'**
+  String get batchTranslateBatch;
+
+  /// What batch translation means
+  ///
+  /// In en, this message translates to:
+  /// **'Claude\'s Batch API: half the cost, usually done within an hour (24 h at most). You\'re notified when it\'s done.'**
+  String get batchTranslateBatchHint;
+
+  /// Batch translation asked for without Claude set up
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation needs Claude with an API key.'**
+  String get batchNeedsClaude;
+
+  /// Snack bar: books added to the batch queue
+  ///
+  /// In en, this message translates to:
+  /// **'{count} books queued for batch translation'**
+  String batchQueued(int count);
+
+  /// Library card: the batch translation queue
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation'**
+  String get batchQueueTitle;
+
+  /// Notification title while books are in batches
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translating {count} books'**
+  String batchTranslationNoticeTitle(int count);
+
+  /// Batch progress: requests the API has answered
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} requests answered'**
+  String batchTranslationRequests(int done, int total);
+
+  /// Batch progress: requests about to be sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {count} requests'**
+  String batchTranslationWaiting(int count);
+
+  /// Batch progress: glossaries and requests being made
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing glossaries and requests'**
+  String get batchTranslationPreparing;
+
+  /// Notification: batch translation finished
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation finished · {count} books'**
+  String batchTranslationNoticeDone(int count);
+
+  /// Paragraphs a batch did not translate
+  ///
+  /// In en, this message translates to:
+  /// **'{count} paragraphs left untranslated'**
+  String batchTranslationLeft(int count);
+
+  /// Batch queue: a book's translated paragraphs
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} paragraphs'**
+  String batchBookProgress(int done, int total);
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get batchStageQueued;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Making glossary'**
+  String get batchStagePreparing;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'In a batch'**
+  String get batchStageTranslating;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get batchStageDone;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get batchStageFailed;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get batchStageCanceled;
+
+  /// Batch queue: stop every batch
+  ///
+  /// In en, this message translates to:
+  /// **'Stop all'**
+  String get batchCancelAll;
+
+  /// Confirmation before stopping every batch
+  ///
+  /// In en, this message translates to:
+  /// **'Requests already answered are still billed and kept. The rest is canceled.'**
+  String get batchCancelAllConfirm;
+
+  /// Batch queue: remove finished books from the list
+  ///
+  /// In en, this message translates to:
+  /// **'Clear finished'**
+  String get batchClearFinished;
+
+  /// Batch queue: translate what a batch left, in real time
+  ///
+  /// In en, this message translates to:
+  /// **'Translate the rest now'**
+  String get batchFinishRest;
+
+  /// Batch queue: what batches saved today
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {amount} today with batches'**
+  String batchSaved(String amount);
+
+  /// Batch queue: the API could not be reached
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the Batch API. Retrying.'**
+  String get batchApiError;
 }
 
 class _AppLocalizationsDelegate

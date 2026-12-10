@@ -3953,5 +3953,163 @@
   "einkUsbTile": "Zip of this phone's books for a reader without a network",
   "@einkUsbTile": {
     "description": "App settings: the row that opens the e-ink zip page"
+  },
+  "batchTranslate": "Batch translate",
+  "@batchTranslate": {
+    "description": "Book page / library selection: translate with Claude batches"
+  },
+  "batchTranslateChoiceTitle": "How to translate",
+  "@batchTranslateChoiceTitle": {
+    "description": "Choice of how to translate a whole book"
+  },
+  "batchTranslateRealtime": "Now (real time)",
+  "@batchTranslateRealtime": {
+    "description": "Choice: translate now, request by request"
+  },
+  "batchTranslateRealtimeHint": "Readable as each part is translated. Full price.",
+  "@batchTranslateRealtimeHint": {
+    "description": "What real-time translation means"
+  },
+  "batchTranslateBatch": "Batch (half price)",
+  "@batchTranslateBatch": {
+    "description": "Choice: translate with the Batch API"
+  },
+  "batchTranslateBatchHint": "Claude's Batch API: half the cost, usually done within an hour (24 h at most). You're notified when it's done.",
+  "@batchTranslateBatchHint": {
+    "description": "What batch translation means"
+  },
+  "batchNeedsClaude": "Batch translation needs Claude with an API key.",
+  "@batchNeedsClaude": {
+    "description": "Batch translation asked for without Claude set up"
+  },
+  "batchQueued": "{count} books queued for batch translation",
+  "@batchQueued": {
+    "description": "Snack bar: books added to the batch queue",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchQueueTitle": "Batch translation",
+  "@batchQueueTitle": {
+    "description": "Library card: the batch translation queue"
+  },
+  "batchTranslationNoticeTitle": "Batch translating {count} books",
+  "@batchTranslationNoticeTitle": {
+    "description": "Notification title while books are in batches",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchTranslationRequests": "{done} of {total} requests answered",
+  "@batchTranslationRequests": {
+    "description": "Batch progress: requests the API has answered",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "batchTranslationWaiting": "Sending {count} requests",
+  "@batchTranslationWaiting": {
+    "description": "Batch progress: requests about to be sent",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchTranslationPreparing": "Preparing glossaries and requests",
+  "@batchTranslationPreparing": {
+    "description": "Batch progress: glossaries and requests being made"
+  },
+  "batchTranslationNoticeDone": "Batch translation finished · {count} books",
+  "@batchTranslationNoticeDone": {
+    "description": "Notification: batch translation finished",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchTranslationLeft": "{count} paragraphs left untranslated",
+  "@batchTranslationLeft": {
+    "description": "Paragraphs a batch did not translate",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchBookProgress": "{done}/{total} paragraphs",
+  "@batchBookProgress": {
+    "description": "Batch queue: a book's translated paragraphs",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "batchStageQueued": "Queued",
+  "@batchStageQueued": {
+    "description": "Batch queue stage"
+  },
+  "batchStagePreparing": "Making glossary",
+  "@batchStagePreparing": {
+    "description": "Batch queue stage"
+  },
+  "batchStageTranslating": "In a batch",
+  "@batchStageTranslating": {
+    "description": "Batch queue stage"
+  },
+  "batchStageDone": "Done",
+  "@batchStageDone": {
+    "description": "Batch queue stage"
+  },
+  "batchStageFailed": "Failed",
+  "@batchStageFailed": {
+    "description": "Batch queue stage"
+  },
+  "batchStageCanceled": "Canceled",
+  "@batchStageCanceled": {
+    "description": "Batch queue stage"
+  },
+  "batchCancelAll": "Stop all",
+  "@batchCancelAll": {
+    "description": "Batch queue: stop every batch"
+  },
+  "batchCancelAllConfirm": "Requests already answered are still billed and kept. The rest is canceled.",
+  "@batchCancelAllConfirm": {
+    "description": "Confirmation before stopping every batch"
+  },
+  "batchClearFinished": "Clear finished",
+  "@batchClearFinished": {
+    "description": "Batch queue: remove finished books from the list"
+  },
+  "batchFinishRest": "Translate the rest now",
+  "@batchFinishRest": {
+    "description": "Batch queue: translate what a batch left, in real time"
+  },
+  "batchSaved": "Saved {amount} today with batches",
+  "@batchSaved": {
+    "description": "Batch queue: what batches saved today",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "batchApiError": "Could not reach the Batch API. Retrying.",
+  "@batchApiError": {
+    "description": "Batch queue: the API could not be reached"
   }
 }

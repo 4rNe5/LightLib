@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/database.dart';
 import 'package:openlib/services/sync/sync_service.dart';
+import 'package:openlib/services/translation/batch_translation_service.dart';
 import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/translation/translation_models.dart';
 import 'package:openlib/ui/themes.dart';
@@ -50,6 +51,7 @@ Future<void> _afterFirstFrame() async {
   // "Translate this book to the end", while the tab is open (a book
   // chosen before the page was closed goes on).
   unawaited(BookTranslationService.instance.start());
+  unawaited(BatchTranslationService.instance.start());
 }
 
 class LightLibWebApp extends StatefulWidget {

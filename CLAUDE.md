@@ -372,6 +372,26 @@ debug key (only CI signs releases).
   book 2, Flash-Lite with today's steps not over them in either
   (67 : 75 / 55 : 82, 74 : 100 / 44 : 90): the steps set names and
   slips right, the prose is the model's.
+- Claude's cost (2026-12, ~$3 a book on Sonnet): about 80% is output.
+  The cache only ever holds the system block (instructions + glossary),
+  so a hit rate near 45% is the ceiling, not a fault. What was done:
+  answers in numbered lines `[n] text` (`CloudAnswerFormat.lines`; 464
+  paragraphs twice per format: output -11.9%, cost -10.9%, no parse
+  failure, judged level - JSON stays for Gemini and its instruction text
+  is byte-identical); the glossary and the speech table are read with
+  Haiku (`analysisClient`); whole books can go to the Message Batches
+  API at half the price (`batch_translation_service.dart` +
+  `claude/claude_batch_client.dart`): several books' requests in one
+  batch, requests planned once per book and answered ones kept on the
+  device by a hash of the request, so a restart never pays twice; no
+  phone fallback there - what a batch leaves is the usual
+  translation's (`BookTranslationService.elsewhere` skips queued books).
+  Batches run on Anthropic's side; the app only asks every 30 s while
+  it is alive and picks up at the next start.
+- Furigana write small kana full size (新条 `<rt>じよう</rt>`): spelling a
+  name from its ruby gave 신지요 for 신조, 지윤나 for 준나.
+  `spellReading` tries the readings with large や/ゆ/よ/つ read small and
+  keeps the one the engine's Korean agrees with.
 - More context, tried (`tool/translation_eval` README; book 3, 480
   paragraphs, Claude's judge only - Gemini's answered 503 that day): a
   table of who speaks how to whom, after the instructions, read better

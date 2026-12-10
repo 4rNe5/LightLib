@@ -13,12 +13,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:openlib/services/files.dart' show syncLibraryWithDisk;
 import 'package:openlib/services/local_book_import.dart';
+import 'package:openlib/services/translation/batch_translation_service.dart';
 import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/translation/series_glossary.dart';
 import 'package:openlib/services/library_organization.dart';
 import 'package:openlib/services/platform_utils.dart';
 import 'package:openlib/state/state.dart';
 import 'package:openlib/ui/components/active_downloads_widget.dart';
+import 'package:openlib/ui/components/batch_translation_card.dart';
 import 'package:openlib/ui/components/app_nav_bar.dart' show AppNavRail;
 import 'package:openlib/ui/components/book_tag_editor.dart';
 import 'package:openlib/ui/components/error_widget.dart';
@@ -484,6 +486,28 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
         .catchError((_) => 0));
   }
 
+  /// Sends the chosen EPUBs to Claude's batch translation.
+  Future<void> _batchSelected(List<LibraryBook> all) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final batches = BatchTranslationService.instance;
+    if (!await batches.available()) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.batchNeedsClaude)));
+      return;
+    }
+    final chosen = [
+      for (final b in all)
+        if (_selected.contains(b.id) &&
+            (b.book.format ?? '').toLowerCase() == 'epub')
+          (fileName: b.book.getFileName(), title: b.title),
+    ];
+    if (chosen.isEmpty || !mounted) return;
+    final added = await batches.enqueue(chosen);
+    if (!mounted) return;
+    setState(_selected.clear);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.batchQueued(added))));
+  }
+
   Future<void> _ungroupSelected(List<LibraryBook> all) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -547,6 +571,15 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                             setState(_selected.clear);
                             _openTagEditor(book);
                           },
+                        ),
+                      if (chosen.any((b) =>
+                          (b.book.format ?? '').toLowerCase() == 'epub'))
+                        IconButton(
+                          key: const ValueKey('librarySelectionBatch'),
+                          visualDensity: VisualDensity.compact,
+                          tooltip: l10n.batchTranslate,
+                          icon: const Icon(Icons.schedule_send_outlined),
+                          onPressed: () => _batchSelected(all),
                         ),
                       if (chosen.any((b) => b.series != null))
                         IconButton(
@@ -826,6 +859,7 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                       delegate: SliverChildListDelegate([
                         const ActiveDownloadsWidget(),
                         _buildHeader(context, data.length),
+                        const BatchTranslationCard(),
                         _buildSearchField(context),
                         const SizedBox(height: 8),
                         if (data.length > 1 || anyFilterActive)

@@ -674,4 +674,87 @@ void main() {
     expect(misplacedCorrections(const ['“응.”', '“응.”'], const ['“응.”', '“응.”']),
         isEmpty);
   });
+
+  group('answers in numbered lines (on trial)', () {
+    test('read in order; a line without a number goes on the one before',
+        () {
+      expect(parseLineTranslations('[1] 가\n[2] 나', 2), ['가', '나']);
+      expect(parseLineTranslations('[2] 나\n[1] 가', 2), ['가', '나']);
+      expect(parseLineTranslations('```\n[1] 가\n둘째 줄\n[2] 나\n```', 2),
+          ['가\n둘째 줄', '나']);
+      expect(parseLineTranslations(r'[1] 가\n다', 1), ['가\n다']);
+    });
+
+    test('a number missing, twice or out of range: no answer', () {
+      expect(parseLineTranslations('[1] 가', 2), isNull);
+      expect(parseLineTranslations('[1] 가\n[1] 나', 2), isNull);
+      expect(parseLineTranslations('[1] 가\n[3] 나', 2), isNull);
+      expect(parseLineTranslations('{"translations":["가"]}', 1), isNull);
+    });
+
+    test('the JSON instructions are as they were', () {
+      final json = cloudTranslationPrompt(
+          texts: const ['あ'], targetLanguage: 'Korean');
+      expect(
+          json.system,
+          contains('"paragraphs" are the numbered paragraphs to translate. '
+              'Answer with {"translations": [{"n": 1, "text": "..."}, ...]}: '
+              'for each paragraph its number and its Korean translation, in '
+              'order - never merge, split, skip or add paragraphs, and add no '
+              'notes or explanations of your own.'));
+      expect(
+          cloudRefinementRequest(const [], 'Korean'),
+          startsWith('These Korean translations failed a check. Correct each '
+              'one (the problems are listed with it), keeping everything '
+              'that was right, and answer with {"translations": [{"n": 1, '
+              '"text": "..."}, ...]}: for each item its number and the '
+              'corrected translation.\n'));
+      final lines = cloudTranslationPrompt(
+          texts: const ['あ'],
+          targetLanguage: 'Korean',
+          format: CloudAnswerFormat.lines);
+      expect(lines.system, contains('"[number] its Korean text"'));
+      expect(lines.system, isNot(contains('{"translations"')));
+      expect(lines.user, json.user);
+    });
+
+    test('a batch answered in lines, sent without a schema', () async {
+      final server = _Server((p, _) => (
+            200,
+            {
+              'candidates': [
+                {
+                  'content': {
+                    'parts': [
+                      {
+                        'text': [
+                          for (var i = 0; i < p.length; i++)
+                            '[${i + 1}] ${ko(p[i])}'
+                        ].join('\n')
+                      }
+                    ]
+                  },
+                  'finishReason': 'STOP'
+                }
+              ],
+              'usageMetadata': {
+                'promptTokenCount': 100,
+                'candidatesTokenCount': 20
+              },
+            }
+          ));
+      final dio = Dio()..httpClientAdapter = server;
+      final out = await CloudTranslator(
+        client: GeminiClient(dio: dio, settings: settings, sleep: (_) async {}),
+        settings: settings,
+        format: CloudAnswerFormat.lines,
+        device: () async => device,
+      ).translateBatch(['あ', 'い'],
+          targetLanguage: 'Korean', sourceLanguage: 'Japanese');
+      expect(out, [ko('あ'), ko('い')]);
+      final config = server.bodies.single['generationConfig'] as Map? ?? {};
+      expect(config.toString(), isNot(contains('translations')));
+      expect(device.asked, isEmpty);
+    });
+  });
 }

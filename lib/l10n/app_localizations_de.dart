@@ -2822,4 +2822,110 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get einkUsbTile =>
       'Zip der Bücher dieses Telefons für einen Reader ohne Netzwerk';
+
+  @override
+  String get batchTranslate => 'Batch-Übersetzung';
+
+  @override
+  String get batchTranslateChoiceTitle => 'Wie übersetzen';
+
+  @override
+  String get batchTranslateRealtime => 'Sofort (Echtzeit)';
+
+  @override
+  String get batchTranslateRealtimeHint =>
+      'Sofort lesbar, Stück für Stück. Voller Preis.';
+
+  @override
+  String get batchTranslateBatch => 'Batch (halber Preis)';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'Batch-API von Claude: halbe Kosten, meist in einer Stunde fertig (höchstens 24 h). Du wirst benachrichtigt.';
+
+  @override
+  String get batchNeedsClaude =>
+      'Batch-Übersetzung braucht Claude mit API-Schlüssel.';
+
+  @override
+  String batchQueued(int count) {
+    return '$count Bücher zur Batch-Übersetzung hinzugefügt';
+  }
+
+  @override
+  String get batchQueueTitle => 'Batch-Übersetzung';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return 'Batch-Übersetzung · $count Bücher';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return '$done von $total Anfragen beantwortet';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return '$count Anfragen werden gesendet';
+  }
+
+  @override
+  String get batchTranslationPreparing =>
+      'Glossare und Anfragen werden vorbereitet';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return 'Batch-Übersetzung fertig · $count Bücher';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '$count Absätze nicht übersetzt';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total Absätze';
+  }
+
+  @override
+  String get batchStageQueued => 'Wartet';
+
+  @override
+  String get batchStagePreparing => 'Glossar wird erstellt';
+
+  @override
+  String get batchStageTranslating => 'Im Batch';
+
+  @override
+  String get batchStageDone => 'Fertig';
+
+  @override
+  String get batchStageFailed => 'Fehlgeschlagen';
+
+  @override
+  String get batchStageCanceled => 'Abgebrochen';
+
+  @override
+  String get batchCancelAll => 'Alle stoppen';
+
+  @override
+  String get batchCancelAllConfirm =>
+      'Bereits beantwortete Anfragen werden berechnet und behalten. Der Rest wird abgebrochen.';
+
+  @override
+  String get batchClearFinished => 'Fertige entfernen';
+
+  @override
+  String get batchFinishRest => 'Rest jetzt übersetzen';
+
+  @override
+  String batchSaved(String amount) {
+    return 'Heute $amount mit Batches gespart';
+  }
+
+  @override
+  String get batchApiError =>
+      'Batch-API nicht erreichbar. Neuer Versuch läuft.';
 }

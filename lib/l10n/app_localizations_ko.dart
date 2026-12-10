@@ -2730,4 +2730,105 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get einkUsbTile => '네트워크 없는 리더에 넣을 zip을 이 기기의 책으로 만듭니다';
+
+  @override
+  String get batchTranslate => '배치 번역';
+
+  @override
+  String get batchTranslateChoiceTitle => '번역 방식';
+
+  @override
+  String get batchTranslateRealtime => '지금 바로 (실시간)';
+
+  @override
+  String get batchTranslateRealtimeHint => '번역되는 대로 바로 읽을 수 있어요. 정가.';
+
+  @override
+  String get batchTranslateBatch => '배치 (반값)';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'Claude Batch API: 비용 절반, 보통 1시간 안(최대 24시간)에 끝나요. 끝나면 알림으로 알려 드려요.';
+
+  @override
+  String get batchNeedsClaude => '배치 번역은 Claude(API 키 설정)에서만 쓸 수 있어요.';
+
+  @override
+  String batchQueued(int count) {
+    return '배치 번역에 $count권을 넣었어요';
+  }
+
+  @override
+  String get batchQueueTitle => '배치 번역';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return '배치 번역 중 · $count권';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return '요청 $done/$total개 처리됨';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return '요청 $count개 보내는 중';
+  }
+
+  @override
+  String get batchTranslationPreparing => '용어집·요청 준비 중';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return '배치 번역 완료 · $count권';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '번역 안 된 문단 $count개 남음';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total 문단';
+  }
+
+  @override
+  String get batchStageQueued => '대기';
+
+  @override
+  String get batchStagePreparing => '용어집 준비';
+
+  @override
+  String get batchStageTranslating => '배치 처리 중';
+
+  @override
+  String get batchStageDone => '완료';
+
+  @override
+  String get batchStageFailed => '실패';
+
+  @override
+  String get batchStageCanceled => '취소됨';
+
+  @override
+  String get batchCancelAll => '모두 중지';
+
+  @override
+  String get batchCancelAllConfirm => '이미 처리된 요청은 과금되고 결과는 보관돼요. 나머지는 취소됩니다.';
+
+  @override
+  String get batchClearFinished => '끝난 항목 지우기';
+
+  @override
+  String get batchFinishRest => '남은 문단 실시간 번역';
+
+  @override
+  String batchSaved(String amount) {
+    return '오늘 배치로 $amount 절약';
+  }
+
+  @override
+  String get batchApiError => 'Batch API에 연결하지 못했어요. 다시 시도 중.';
 }
