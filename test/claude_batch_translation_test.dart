@@ -274,7 +274,11 @@ void main() {
       final first = client(api, pollEvery: const Duration(hours: 1));
       unawaited(
           first.generate(system: 's', user: 'u').then((_) {}, onError: (_) {}));
-      await _until(() => first.batches.isNotEmpty);
+      // (Once the batch is written down: what a restart reads.)
+      final state = File('${dir.path}/batch/state.json');
+      await _until(() =>
+          state.existsSync() &&
+          state.readAsStringSync().contains('msgbatch_1'));
       first.dispose();
       final again = client(api);
       expect((await again.generate(system: 's', user: 'u')).text, 'late');
