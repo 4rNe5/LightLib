@@ -345,6 +345,11 @@ class CloudTranslator implements Translator {
   final CloudClient? _analysisClient;
   CloudClient get _reader => _analysisClient ?? _client;
 
+  /// How many parts of a book are read for its glossary at once: one
+  /// with Gemini (its quota is counted by the minute), three with a model
+  /// of its own (a book of 20-30 parts, one at a time, took minutes).
+  int get analysisParallel => _analysisClient == null ? 1 : 3;
+
   /// The engine's name, in the log.
   String get _tag => _settings.engineLabel;
 

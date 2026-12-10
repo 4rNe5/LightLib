@@ -43,7 +43,8 @@ class TranslationEngines {
         client: ClaudeClient.shared,
         settings: ClaudeSettings.instance,
         format: CloudAnswerFormat.lines,
-        analysis: ClaudeClient.shared.withModel(claudeGlossaryModel),
+        analysis: ClaudeClient.shared
+            .withModel(claudeGlossaryModel, thinking: claudeGlossaryThinking),
       );
     }
     await GeminiSettings.instance.load();
