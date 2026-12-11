@@ -36,6 +36,10 @@ public final class Pager {
         public float lineSpacing;
         public boolean ruby;
         public float density;
+        /** Text drawn heavier (a thin serif is faint on a panel). */
+        public boolean bold;
+        /** Space after a paragraph, in pixels (0: none of the reader's own). */
+        public int paragraphGap;
     }
 
     /** What a page shows: slices of laid-out blocks, top to bottom. */
@@ -100,6 +104,7 @@ public final class Pager {
         paint.setColor(0xFF000000);
         paint.setTypeface(settings.typeface);
         paint.setTextSize(settings.textSize);
+        paint.setFakeBoldText(settings.bold);
         float lineHeight = settings.textSize * settings.lineSpacing;
         // Room over the first line of a page for its ruby.
         int top = settings.ruby ? Math.round(settings.textSize * 0.55f) : 0;
@@ -135,8 +140,19 @@ public final class Pager {
                 if (line < count) newPage(new Flow.Pos(b, layout.getLineStart(line)), top);
             }
             if (t.heading > 0) y += Math.round(lineHeight * 0.4f);
+            // (A blank paragraph is the book's own space: none added to it.)
+            else if (settings.paragraphGap > 0 && !blank(t.text) && y > top) y += settings.paragraphGap;
         }
         if (!page.slices.isEmpty() || pages.isEmpty()) pages.add(page);
+    }
+
+    /** Nothing but spaces (the ideographic one too): a paragraph kept as an empty line. */
+    static boolean blank(CharSequence text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (!Character.isWhitespace(c) && c != '\u3000' && c != '\u00A0') return false;
+        }
+        return true;
     }
 
     private void newPage(Flow.Pos start, int top) {
