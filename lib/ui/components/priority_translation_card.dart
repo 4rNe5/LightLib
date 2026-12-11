@@ -14,10 +14,12 @@ import 'package:share_plus/share_plus.dart';
 
 // Project imports:
 import 'package:openlib/l10n/app_localizations.dart';
+import 'package:openlib/services/translation/batch_translation_service.dart';
 import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/translation/translated_epub.dart';
 import 'package:openlib/services/translation/translation_cache.dart';
 import 'package:openlib/services/translation/translation_engine.dart';
+import 'package:openlib/ui/components/batch_translation_card.dart';
 import 'package:openlib/ui/components/snack_bar_widget.dart';
 
 class PriorityTranslationCard extends StatelessWidget {
@@ -40,12 +42,30 @@ class PriorityTranslationCard extends StatelessWidget {
       }
       return;
     }
+    if (!context.mounted) return;
+    // With Claude: now, request by request, or in a batch for half the
+    // price.
+    var batch = false;
+    if (await BatchTranslationService.instance.available()) {
+      if (!context.mounted) return;
+      final choice = await chooseBatchTranslation(context);
+      if (choice == null) return;
+      batch = choice;
+    }
     // The progress notification needs the permission (Android 13+);
     // without it the work still runs.
     if (Platform.isAndroid) {
       await Permission.notification
           .request()
           .catchError((_) => PermissionStatus.denied);
+    }
+    if (batch) {
+      await BatchTranslationService.instance
+          .enqueue([(fileName: fileName, title: title)]);
+      if (context.mounted) {
+        showSnackBar(context: context, message: l10n.batchQueued(1));
+      }
+      return;
     }
     await BookTranslationService.instance.prioritize(fileName);
   }
@@ -84,16 +104,63 @@ class PriorityTranslationCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final service = BookTranslationService.instance;
+    final batches = BatchTranslationService.instance;
     return ListenableBuilder(
-      listenable: service,
+      listenable: Listenable.merge([service, batches]),
       builder: (context, _) {
         final progress = service.progress[fileName];
         final first = service.priorityFile == fileName;
+        final batchJob = batches.holds(fileName) ? batches.jobFor(fileName) : null;
         final done = progress?.state == BookTranslationState.done;
         final small = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
 
         final Widget body;
-        if (first) {
+        if (batchJob != null) {
+          body = Column(
+            key: const ValueKey('priorityBatch'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.schedule_send_rounded,
+                      size: 18, color: scheme.secondary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                        '${l10n.batchQueueTitle} · '
+                        '${batchStageLabel(l10n, batchJob.stage)}',
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700)),
+                  ),
+                  TextButton(
+                    key: const ValueKey('priorityBatchCancel'),
+                    onPressed: () => batches.cancel(fileName),
+                    child: Text(
+                        MaterialLocalizations.of(context).cancelButtonLabel),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: batchJob.total > 0 ? batchJob.fraction : null,
+                  minHeight: 5,
+                  color: scheme.secondary,
+                  backgroundColor: scheme.onSurface.withValues(alpha: 0.12),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                  [
+                    if (batchJob.total > 0)
+                      l10n.batchBookProgress(batchJob.done, batchJob.total),
+                    batchStatusLine(l10n, batches),
+                  ].join(' · '),
+                  style: small),
+            ],
+          );
+        } else if (first) {
           final known = progress != null && progress.total > 0;
           final waiting =
               service.currentFile == fileName ? service.waitText(l10n) : null;
@@ -203,6 +270,44 @@ class PriorityTranslationCard extends StatelessWidget {
       },
     );
   }
+}
+
+/// Asks how a whole book is translated with Claude: true for a batch,
+/// false for now, null when the reader backs out.
+Future<bool?> chooseBatchTranslation(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  Widget option(BuildContext c, bool batch) => ListTile(
+        key: ValueKey(batch ? 'chooseBatch' : 'chooseRealtime'),
+        leading: Icon(
+            batch ? Icons.schedule_send_rounded : Icons.bolt_rounded),
+        title: Text(batch
+            ? l10n.batchTranslateBatch
+            : l10n.batchTranslateRealtime),
+        subtitle: Text(batch
+            ? l10n.batchTranslateBatchHint
+            : l10n.batchTranslateRealtimeHint),
+        onTap: () => Navigator.pop(c, batch),
+      );
+  return showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(l10n.batchTranslateChoiceTitle,
+                style: Theme.of(c).textTheme.titleMedium),
+          ),
+          option(c, false),
+          option(c, true),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Makes the translated copy and opens the share sheet with it (save to

@@ -43,6 +43,7 @@ import 'package:openlib/ui/components/page_title_widget.dart';
 import 'package:openlib/ui/components/snack_bar_widget.dart';
 import 'package:openlib/ui/about_page.dart';
 import 'package:openlib/ui/instances_page.dart';
+import 'package:openlib/ui/eink_export_page.dart';
 import 'package:openlib/ui/onboarding/onboarding_page.dart';
 import 'package:openlib/ui/translation_settings_page.dart';
 import 'package:openlib/ui/reader_font_settings_page.dart';
@@ -990,11 +991,22 @@ class SettingsPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              const _SettingsGroup(
+              _SettingsGroup(
                 children: [
-                  Padding(
+                  const Padding(
                     padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
                     child: SyncSection(),
+                  ),
+                  _SettingsTile(
+                    key: const ValueKey('einkExportTile'),
+                    title: l10n.einkUsbTitle,
+                    subtitle: l10n.einkUsbTile,
+                    icon: Icons.usb,
+                    color: _Hue.backup,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const EinkExportPage())),
                   ),
                 ],
               ),

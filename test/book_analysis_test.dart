@@ -521,4 +521,93 @@ void main() {
     expect(sameSeries('c.epub', titles), isEmpty);
     expect(sameSeries('missing.epub', titles), isEmpty);
   });
+
+  test('furigana that write small kana full size: the engine says which',
+      () {
+    expect(readingVariants('しんじよう'), ['しんじよう', 'しんじょう']);
+    expect(readingVariants('いつしき'), ['いつしき', 'いっしき']);
+    expect(readingVariants('かずき'), ['かずき']);
+    expect(spellReading('新条', 'しんじよう', '신조'), '신조');
+    expect(spellReading('純那', 'じゆんな', '준나'), '준나');
+    // A name that is read full size stays so.
+    expect(spellReading('清', 'きよし', '키요시'), '키요시');
+    // Nothing from the engine, or nothing that matches: as written.
+    expect(spellReading('新条', 'しんじよう', null), '신지요');
+    expect(spellReading('新条', 'しんじよう', '아라조'), '신지요');
+
+    final book = [for (var i = 0; i < 3; i++) '新条は笑った。純那が言う。'].join('\n');
+    final entries = parseBookAnalysis([
+      jsonEncode({
+        'entries': [
+          {'src': '新条', 'reading': 'しんじょう', 'kind': 'person', 'ko': '신조', 'gender': 'female'},
+          {'src': '純那', 'reading': 'じゅんな', 'kind': 'person', 'ko': '준나', 'gender': 'female'},
+        ]
+      })
+    ], (
+      candidates: const [
+        GlossaryCandidate(source: '新条', count: 3, example: '', reading: 'しんじよう'),
+        GlossaryCandidate(source: '純那', count: 3, example: '', reading: 'じゆんな'),
+      ],
+      places: const [],
+      narration: Narration.thirdPerson,
+      hero: null,
+      text: book,
+    ));
+    final by = {for (final e in entries) e.source: e.target};
+    expect(by['新条'], '신조');
+    expect(by['純那'], '준나');
+  });
+
+  test('kana pairs a name may have', () {
+    expect(kanaToHangul('でゅらん'), '듀란');
+    expect(kanaToHangul('ぢゅん'), '준');
+    expect(kanaToHangul('とぅーる'), '투루');
+  });
+
+  test('how the characters speak: by most parts, in the glossary Korean',
+      () {
+    final pairs = speechPairsFrom([
+      jsonEncode({
+        'pairs': [
+          {'from': '新条', 'to': '隼人くん', 'level': '존댓말'},
+          {'from': '隼人', 'to': '新条', 'level': '반말'},
+          {'from': '隼人', 'to': '隼人', 'level': '반말'},
+          {'from': '誰か', 'to': '新条', 'level': 'polite'},
+        ]
+      }),
+      jsonEncode({
+        'pairs': [
+          {'from': '新条', 'to': '隼人', 'level': '반말'},
+          {'from': '新条', 'to': '隼人', 'level': '존댓말'},
+        ]
+      }),
+      'not json',
+    ]);
+    expect([for (final p in pairs) '${p.from}>${p.to}:${p.level}'],
+        ['新条>隼人:존댓말', '隼人>新条:반말']);
+    final glossary = BookGlossary(entries: const [
+      GlossaryEntry(source: '新条', target: '신조', kind: GlossaryKind.person),
+      GlossaryEntry(source: '隼人', target: '하야토', kind: GlossaryKind.person),
+    ], speech: [
+      ...pairs,
+      const SpeechPair(from: '新条', to: '誰か', level: '반말'),
+    ]);
+    final note = glossary.speechNote!;
+    expect(note, contains('신조 → 하야토: 존댓말'));
+    expect(note, contains('하야토 → 신조: 반말'));
+    expect(note, isNot(contains('誰か')));
+    final again = BookGlossary.decode(glossary.encode());
+    expect(again.speech.length, 3);
+    expect(const BookGlossary(entries: []).speechNote, isNull);
+  });
+
+  test('a name with a scrap of the text beside it is no entry', () {
+    final merged = mergeGlossary(BookGlossary.empty, const [
+      GlossaryEntry(source: '隼人', target: '하야토', kind: GlossaryKind.person),
+      GlossaryEntry(source: '藍那', target: '아이나', kind: GlossaryKind.person),
+      GlossaryEntry(source: '様隼人', target: '사마하야토', kind: GlossaryKind.person),
+      GlossaryEntry(source: '藍那同', target: '아이나도', kind: GlossaryKind.person),
+    ]);
+    expect({for (final e in merged.entries) e.source}, {'隼人', '藍那'});
+  });
 }

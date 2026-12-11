@@ -11,6 +11,11 @@ abstract class SyncNotifier {
   /// This platform's; tests swap it.
   static SyncNotifier instance = impl.createSyncNotifier();
 
+  /// Claude's batch translation: how far its batches are, and when the
+  /// books are translated (the same kinds of notification, their own
+  /// channel).
+  static SyncNotifier batchTranslation = impl.createBatchTranslationNotifier();
+
   /// Asks to be allowed to notify where that takes a tap (the web);
   /// call it from the tap itself.
   void askPermission();

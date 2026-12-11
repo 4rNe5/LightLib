@@ -25,6 +25,46 @@ import 'package:openlib/services/translation/translation_qa.dart';
 import 'package:openlib/services/translation/translation_style.dart';
 import 'package:openlib/services/translation/translator.dart';
 
+/// How an engine off the phone answers: one JSON object held to a schema
+/// (`{"translations": [{"n": 1, "text": "..."}]}`), or numbered lines
+/// (`[1] ...`), which spend fewer output tokens on each paragraph. Lines
+/// are on trial (`tool/translation_eval`, `EVAL_FORMAT=lines`).
+enum CloudAnswerFormat { json, lines }
+
+/// What the instructions ask of an answer in numbered lines.
+String _linesAnswer(String targetLanguage, String what) =>
+    'Answer with one line for each $what: "[number] its $targetLanguage '
+    'text", in order, nothing before or after - a line break inside '
+    'one is written as \\n.';
+
+/// The translations in an answer of numbered lines (`[3] ...`), in order;
+/// a line without a number goes on the one before it. Null where a
+/// number from 1 to [count] is missing or comes twice.
+List<String>? parseLineTranslations(String text, int count) {
+  final found = <int, StringBuffer>{};
+  int? last;
+  for (final line in text.split('\n')) {
+    final m = RegExp(r'^\s*\[(\d+)\]\s?(.*)$').firstMatch(line);
+    if (m != null) {
+      final n = int.parse(m.group(1)!);
+      if (n < 1 || n > count || found.containsKey(n)) return null;
+      found[n] = StringBuffer(m.group(2)!);
+      last = n;
+    } else if (last != null &&
+        line.trim().isNotEmpty &&
+        !line.trim().startsWith('```')) {
+      found[last]!
+        ..write('\n')
+        ..write(line.trim());
+    }
+  }
+  if (found.length != count) return null;
+  return [
+    for (var n = 1; n <= count; n++)
+      found[n]!.toString().replaceAll(r'\n', '\n').trim(),
+  ];
+}
+
 /// The instructions (system) and the request (user) for [texts].
 ({String system, String user}) cloudTranslationPrompt({
   required List<String> texts,
@@ -36,6 +76,8 @@ import 'package:openlib/services/translation/translator.dart';
   List<GlossaryEntry> glossary = const [],
   bool lightNovelStyle = true,
   String? narration,
+  String? speech,
+  CloudAnswerFormat format = CloudAnswerFormat.json,
 }) {
   final system = StringBuffer(batchPromptHead(
       texts: texts,
@@ -53,6 +95,11 @@ import 'package:openlib/services/translation/translator.dart';
       system.writeln(e.promptLine);
     }
   }
+  if (speech != null) {
+    system
+      ..writeln()
+      ..writeln(speech);
+  }
   // The instructions are the same for every request of a book (the
   // style, how it is narrated, all its names): what changes from one
   // request to the next - the readings its paragraphs happen to carry -
@@ -69,12 +116,15 @@ import 'package:openlib/services/translation/translator.dart';
         'translated - read it for the flow, never translate or repeat it. '
         '"readings", when given, says how words of these paragraphs are '
         'read: write a name as it is read, in $targetLanguage letters, and '
-        'translate an ordinary word by its meaning. '
-        '"paragraphs" are the numbered paragraphs to translate. Answer with '
-        '{"translations": [{"n": 1, "text": "..."}, ...]}: for each '
-        'paragraph its number and its $targetLanguage translation, in '
-        'order - never merge, split, skip or add paragraphs, and add no '
-        'notes or explanations of your own.');
+        'translate an ordinary word by its meaning (furigana may write small '
+        'kana full size: じよう can be じょう, じゆん じゅん). '
+        '"paragraphs" are the numbered paragraphs to translate. '
+        '${format == CloudAnswerFormat.lines ? '${_linesAnswer(targetLanguage, 'paragraph')} Never' : 'Answer with '
+            '{"translations": [{"n": 1, "text": "..."}, ...]}: for each '
+            'paragraph its number and its $targetLanguage translation, in '
+            'order - never'} '
+        'merge, split, skip or add paragraphs, and add no notes or '
+        'explanations of your own.');
 
   final user = {
     if (before.isNotEmpty)
@@ -109,11 +159,15 @@ String cloudRefinementRequest(
               List<String> before,
             })>
         items,
-    String targetLanguage) {
+    String targetLanguage,
+    {CloudAnswerFormat format = CloudAnswerFormat.json}) {
+  final answer = format == CloudAnswerFormat.lines
+      ? '. ${_linesAnswer(targetLanguage, 'item (the corrected translation)')}'
+      : ', and answer with {"translations": [{"n": 1, "text": "..."}, '
+          '...]}: for each item its number and the corrected translation.';
   return 'These $targetLanguage translations failed a check. Correct each '
       'one (the problems are listed with it), keeping everything that was '
-      'right, and answer with {"translations": [{"n": 1, "text": "..."}, '
-      '...]}: for each item its number and the corrected translation.\n'
+      'right$answer\n'
       '${jsonEncode({
         'items': [
           for (var k = 0; k < items.length; k++)
@@ -267,9 +321,14 @@ class CloudTranslator implements Translator {
     this.fixTense = true,
     this.fixPronouns = true,
     this.gatherCorrections = false,
+    this.holdCorrections = false,
+    this.format = CloudAnswerFormat.json,
+    this.speechTable = false,
+    CloudClient? analysisClient,
     bool? polish,
     Future<Translator?> Function()? device,
   })  : _client = client ?? GeminiClient.shared,
+        _analysisClient = analysisClient,
         _settings = settings ?? GeminiSettings.instance,
         _polish = polish,
         _deviceSource = device;
@@ -278,6 +337,18 @@ class CloudTranslator implements Translator {
   /// choices for it.
   final CloudClient _client;
   final CloudSettings _settings;
+
+  /// What reads a book whole for its glossary ([analyse],
+  /// [completeForGlossary]): a cheaper model than the one that
+  /// translates, where one is given (Claude: Haiku reads a book's names
+  /// as Sonnet does for a twentieth of the price).
+  final CloudClient? _analysisClient;
+  CloudClient get _reader => _analysisClient ?? _client;
+
+  /// How many parts of a book are read for its glossary at once: one
+  /// with Gemini (its quota is counted by the minute), three with a model
+  /// of its own (a book of 20-30 parts, one at a time, took minutes).
+  int get analysisParallel => _analysisClient == null ? 1 : 3;
 
   /// The engine's name, in the log.
   String get _tag => _settings.engineLabel;
@@ -298,6 +369,27 @@ class CloudTranslator implements Translator {
   /// sentence dropped), which waits for it. For a book translated on its
   /// own; the page on screen is corrected at once.
   final bool gatherCorrections;
+
+  /// How answers come back (JSON unless set).
+  final CloudAnswerFormat format;
+
+  /// Requests are told how the characters speak to each other (the
+  /// glossary's [BookGlossary.speechNote]), and a book's glossary reads
+  /// that out of it. For a model it helps (Sonnet); a weak one wrote the
+  /// notes' names into its answers (Flash-Lite).
+  final bool speechTable;
+
+  /// [text] read as an answer for [count] paragraphs in [format].
+  List<String>? _parse(String text, int count) =>
+      format == CloudAnswerFormat.lines
+          ? parseLineTranslations(text, count)
+          : parseTranslations(text, count);
+
+  /// Paragraphs to be sent back are only held, however many, until
+  /// [flushCorrections], which then sends every request at once: a batch
+  /// sends what a round of requests asks for together, and one request
+  /// waiting for another would be a round of its own.
+  final bool holdCorrections;
 
   /// How many held paragraphs make a request.
   static const correctionBatch = 24;
@@ -381,6 +473,31 @@ class CloudTranslator implements Translator {
   /// run ends or stops; safe to call at any time. With [onlyFull], only
   /// while a whole request's worth is waiting (the rest waits for more).
   Future<void> flushCorrections({bool onlyFull = false}) {
+    if (holdCorrections) {
+      if (onlyFull) return Future<void>.value();
+      return _flushing = _flushing.then((_) async {
+        final groups = <List<_Held>>[];
+        while (_held.isNotEmpty) {
+          final first = _held.first;
+          final group = [
+            for (final h in _held)
+              if (h.system == first.system &&
+                  h.targetLanguage == first.targetLanguage)
+                h,
+          ].take(correctionBatch).toList();
+          _held.removeWhere(group.contains);
+          groups.add(group);
+        }
+        await Future.wait([
+          for (final group in groups)
+            _correct(group).catchError((Object e) {
+              for (final h in group) {
+                if (!h.shown && h.draft.isNotEmpty) h.deliver(h.draft);
+              }
+            }, test: (e) => e is GeminiError),
+        ]);
+      });
+    }
     return _flushing = _flushing.then((_) async {
       while (onlyFull
           ? _held.length >= correctionBatch
@@ -424,13 +541,15 @@ class CloudTranslator implements Translator {
                 problems: [for (final q in h.issues) qaProblem(q, language)],
                 before: h.before,
               ),
-          ], language),
-          schema: translationSchema(items.length),
+          ], language, format: format),
+          schema: format == CloudAnswerFormat.lines
+              ? null
+              : translationSchema(items.length),
           maxOutputTokens:
               (items.fold<int>(0, (n, h) => n + h.source.length * 3) + 1024)
                   .clamp(1024, 65536),
         );
-        if (r.block == null) fixed = parseTranslations(r.text, items.length);
+        if (r.block == null) fixed = _parse(r.text, items.length);
       } on GeminiError catch (e) {
         if (e.kind == GeminiErrorKind.badKey) rethrow;
       }
@@ -554,13 +673,19 @@ class CloudTranslator implements Translator {
         glossary: glossary.forBook(),
         lightNovelStyle: TranslationStyle.lightNovel,
         narration: targetLanguage == 'Korean' ? glossary.narrationNote : null,
+        speech: speechTable && targetLanguage == 'Korean'
+            ? glossary.speechNote
+            : null,
+        format: format,
       );
       final GeminiResult result;
       try {
         result = await _client.generate(
           system: prompt.system,
           user: prompt.user,
-          schema: translationSchema(part.length),
+          schema: format == CloudAnswerFormat.lines
+              ? null
+              : translationSchema(part.length),
           maxOutputTokens:
               (part.fold<int>(0, (n, t) => n + t.length * 3) + 1024)
                   .clamp(1024, 65536),
@@ -596,7 +721,7 @@ class CloudTranslator implements Translator {
         }
         return onDevice(indexes);
       }
-      var got = parseTranslations(result.text, part.length);
+      var got = _parse(result.text, part.length);
       // An answer that slipped by a paragraph (one translated twice, the
       // rest one place late) is not used: asked again in smaller parts.
       if (got != null) {
@@ -754,11 +879,33 @@ class CloudTranslator implements Translator {
   }) async {
     if (_settings.exhausted) return null;
     try {
-      final r = await _client.generate(
+      final r = await _reader.generate(
         system: system,
         user: user,
         schema: schema,
         maxOutputTokens: maxOutputTokens,
+      );
+      if (r.block != null || r.text.trim().isEmpty) return null;
+      return r.text;
+    } on GeminiError catch (e) {
+      if (e.kind == GeminiErrorKind.badKey) rethrow;
+      return null;
+    }
+  }
+
+  /// A glossary question ([complete]) asked of the model that reads books
+  /// for their glossary.
+  Future<String?> completeForGlossary(String prompt,
+      {required int maxTokens,
+      TranslationPriority priority = TranslationPriority.background}) async {
+    if (_analysisClient == null || _settings.exhausted) {
+      return complete(prompt, maxTokens: maxTokens, priority: priority);
+    }
+    try {
+      final r = await _analysisClient.generate(
+        system: 'Follow the instructions exactly.',
+        user: prompt,
+        maxOutputTokens: maxTokens * 2 + 512,
       );
       if (r.block != null || r.text.trim().isEmpty) return null;
       return r.text;

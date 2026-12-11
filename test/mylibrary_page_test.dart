@@ -176,11 +176,15 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    Future<void> settle() async {
-      for (var i = 0; i < 20; i++) {
+    // A second of real time for the database, and on a busy machine (CI
+    // runs test files side by side) up to ten until [until] holds: the
+    // library reloads after the write, and a second was once not enough.
+    Future<void> settle({bool Function()? until}) async {
+      for (var i = 0; i < 200; i++) {
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump();
+        if (i >= 19 && (until == null || until())) return;
       }
     }
 
@@ -219,7 +223,7 @@ void main() {
             .text,
         'A Tale');
     await tester.tap(find.byKey(const ValueKey('seriesNameSave')));
-    await settle();
+    await settle(until: () => find.text('Series').evaluate().isNotEmpty);
 
     expect(await tester.runAsync(db.getSeriesForAll),
         {'v1': 'A Tale', 'v2': 'A Tale'});
@@ -256,7 +260,7 @@ void main() {
     await tester.tap(second);
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('seriesUngroup')));
-    await settle();
+    await settle(until: () => find.text('Series').evaluate().isEmpty);
     expect(await tester.runAsync(db.getSeriesForAll), isEmpty);
     expect(find.text('Series'), findsNothing);
     expect(find.byKey(const ValueKey('libraryBook-v1')), findsOneWidget);

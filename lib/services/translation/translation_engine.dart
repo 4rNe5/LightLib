@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 // Project imports:
 import 'package:openlib/services/translation/book_glossary.dart';
+import 'package:openlib/services/translation/claude/claude_api.dart';
 import 'package:openlib/services/translation/claude/claude_client.dart';
 import 'package:openlib/services/translation/claude/claude_settings.dart';
 import 'package:openlib/services/translation/cloud_engine.dart';
@@ -26,15 +27,34 @@ class TranslationEngines {
 
   /// That engine: what sends its requests, and the reader's choices for
   /// it.
-  static Future<({CloudClient client, CloudSettings settings})?>
-      _chosen() async {
+  /// Claude answers in numbered lines (fewer output tokens than JSON, as
+  /// good: measured on 464 paragraphs, 11% less) and reads books for
+  /// their glossaries with Haiku; Gemini as before.
+  static Future<
+      ({
+        CloudClient client,
+        CloudSettings settings,
+        CloudAnswerFormat format,
+        CloudClient? analysis,
+      })?> _chosen() async {
     await ClaudeSettings.instance.load();
     if (ClaudeSettings.instance.active) {
-      return (client: ClaudeClient.shared, settings: ClaudeSettings.instance);
+      return (
+        client: ClaudeClient.shared,
+        settings: ClaudeSettings.instance,
+        format: CloudAnswerFormat.lines,
+        analysis: ClaudeClient.shared
+            .withModel(claudeGlossaryModel, thinking: claudeGlossaryThinking),
+      );
     }
     await GeminiSettings.instance.load();
     if (GeminiSettings.instance.active) {
-      return (client: GeminiClient.shared, settings: GeminiSettings.instance);
+      return (
+        client: GeminiClient.shared,
+        settings: GeminiSettings.instance,
+        format: CloudAnswerFormat.json,
+        analysis: null,
+      );
     }
     return null;
   }
@@ -102,6 +122,9 @@ class TranslationEngines {
       return CloudTranslator(
         client: engine.client,
         settings: engine.settings,
+        format: engine.format,
+        analysisClient: engine.analysis,
+        speechTable: engine.analysis != null,
         // A screenful at a time, so the first page comes quickly.
         batchSize: 24,
         device: () async {
@@ -121,6 +144,9 @@ class TranslationEngines {
       return CloudTranslator(
           client: engine.client,
           settings: engine.settings,
+          format: engine.format,
+          analysisClient: engine.analysis,
+          speechTable: engine.analysis != null,
           // A book on its own: the paragraphs to send back go together.
           gatherCorrections: true,
           device: () async {

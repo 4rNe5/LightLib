@@ -8,7 +8,7 @@
 //   [EVAL_COUNT=80] [EVAL_GLOSSARY=make|book|glossary.json] \
 //   [EVAL_STYLE=0] [EVAL_POLISH=1] [EVAL_TRANSLATED=book.ko.epub] \
 //   [EVAL_SERIES=volume2.glossary.json] [EVAL_THINKING=balanced] \
-//   [EVAL_GATHER=1] \
+//   [EVAL_GATHER=1] [EVAL_FORMAT=lines] \
 //   [EVAL_OUT=out.json] \
 //   flutter test --no-pub tool/translation_eval/gemini_pipeline_test.dart
 //
@@ -332,6 +332,9 @@ void main() {
         fixTense: style,
         fixPronouns: style,
         gatherCorrections: env('EVAL_GATHER') == '1',
+        format: env('EVAL_FORMAT') == 'lines'
+            ? CloudAnswerFormat.lines
+            : CloudAnswerFormat.json,
         device: () async => null);
 
     final bytes = Uint8List.fromList(File(source!).readAsBytesSync());

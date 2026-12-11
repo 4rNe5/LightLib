@@ -19,6 +19,7 @@ import 'package:openlib/l10n/locale_resolution.dart';
 import 'package:openlib/services/zlibrary_account.dart';
 import 'package:openlib/services/translation/translation_model_store.dart';
 import 'package:openlib/services/database.dart' show MyLibraryDb;
+import 'package:openlib/services/translation/batch_translation_service.dart';
 import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/reader_fonts.dart';
 import 'package:openlib/services/process_exits.dart';
@@ -216,6 +217,7 @@ void main(List<String> args) async {
   // Caches of models that were deleted or replaced (GBs on the GPU path).
   unawaited(TranslationModelStore.instance.sweepCaches());
   unawaited(BookTranslationService.instance.start());
+  unawaited(BatchTranslationService.instance.start());
   unawaited(HiddenCovers.instance.load());
   unawaited(ZlibraryAccount.instance.load());
 

@@ -2635,58 +2635,194 @@ class AppLocalizationsJa extends AppLocalizations {
       'ビューアの「Aa」と同じ設定です。ここで変えると、すべての本がその設定で開きます。';
 
   @override
-  String get webEinkTitle => '電子ペーパー端末（USB）';
+  String get einkUsbTitle => '電子ペーパー端末（USB）';
 
   @override
-  String get webEinkHint =>
+  String get einkUsbHint =>
       'ネットワークのない電子ペーパー端末向けです。1. 本を選んでzipを作ります。2. 端末をUSBでつなぎ、ストレージの一番上（またはDownloadフォルダ）にzipをそのままコピーします。3. LightLib E-inkで「USBから取り込む」を押します。端末で読んだ位置は端末にだけ残ります。';
 
   @override
-  String get webEinkReading => '読書中の本';
+  String get einkUsbReading => '読書中の本';
 
   @override
-  String get webEinkAll => 'すべて';
+  String get einkUsbAll => 'すべて';
 
   @override
-  String get webEinkNone => '選択解除';
+  String get einkUsbNone => '選択解除';
 
   @override
-  String webEinkSelected(int count, String size) {
+  String einkUsbSelected(int count, String size) {
     return '$count冊 · $size';
   }
 
   @override
-  String get webEinkTranslated => '翻訳があれば翻訳版で';
+  String get einkUsbTranslated => '翻訳があれば翻訳版で';
 
   @override
-  String get webEinkTranslatedHint => 'アカウントに翻訳がある本は翻訳版で入れます(未翻訳の段落は原文のまま)。';
+  String get einkUsbTranslatedHint => 'アカウントに翻訳がある本は翻訳版で入れます(未翻訳の段落は原文のまま)。';
 
   @override
-  String webEinkParagraphs(int count) {
+  String einkUsbParagraphs(int count) {
     return '翻訳 $count段落';
   }
 
   @override
-  String get webEinkMake => 'zipを作成';
+  String get einkUsbMake => 'zipを作成';
 
   @override
-  String webEinkMaking(int done, int total) {
-    return '本を取得中 $done/$total';
+  String einkUsbMaking(int done, int total) {
+    return '本を詰めています $done/$total';
   }
 
   @override
-  String webEinkDone(String name) {
+  String einkUsbDone(String name) {
     return '$nameを保存しました。端末にそのままコピーしてください。';
   }
 
   @override
-  String webEinkFailed(String error) {
+  String einkUsbFailed(String error) {
     return 'zipを作成できませんでした: $error';
   }
 
   @override
-  String get webEinkEmpty => 'アカウントの本の一覧がまだありません。先に同期してください。';
+  String get einkUsbEmpty => 'アカウントの本の一覧がまだありません。先に同期してください。';
 
   @override
-  String get webEinkSignIn => '先に同期でログインしてください。';
+  String get einkUsbSignIn => '先に同期でログインしてください。';
+
+  @override
+  String get einkUsbHintDevice =>
+      'ネットワークのない電子ペーパー端末向けです。このスマホにある本から作り、何もダウンロードしません。1. 本を選んでzipを作ります（スマホのDownloadフォルダに保存）。2. PC経由またはOTGで、端末のストレージの一番上（またはDownloadフォルダ）にzipをそのままコピーします。3. LightLib E-inkで「USBから取り込む」を押します。端末で読んだ位置は端末にだけ残ります。';
+
+  @override
+  String get einkUsbTranslatedHintDevice =>
+      'このスマホに翻訳が保存されている本は翻訳版で入れます（未翻訳の段落は原文のまま）。';
+
+  @override
+  String get einkUsbEmptyDevice => 'このスマホにはまだEPUBの本がありません。';
+
+  @override
+  String einkUsbSavedDownloads(String name) {
+    return 'Downloadフォルダに$nameとして保存しました。';
+  }
+
+  @override
+  String einkUsbSavedApp(String path) {
+    return 'アプリのフォルダに保存しました（$path）。共有で別の場所に移してください。';
+  }
+
+  @override
+  String get einkUsbShare => '共有';
+
+  @override
+  String einkUsbMissing(String titles) {
+    return 'ファイルを読めず入らなかった本: $titles';
+  }
+
+  @override
+  String get einkUsbFilter => 'タイトル・著者で検索';
+
+  @override
+  String get einkUsbTile => 'ネットワークのない端末に入れるzipを、このスマホの本で作ります';
+
+  @override
+  String get batchTranslate => 'バッチ翻訳';
+
+  @override
+  String get batchTranslateChoiceTitle => '翻訳方式';
+
+  @override
+  String get batchTranslateRealtime => '今すぐ（リアルタイム）';
+
+  @override
+  String get batchTranslateRealtimeHint => '訳された所からすぐ読めます。通常料金。';
+
+  @override
+  String get batchTranslateBatch => 'バッチ（半額）';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'Claude の Batch API：費用は半分、通常1時間以内（最大24時間）。終わったら通知します。';
+
+  @override
+  String get batchNeedsClaude => 'バッチ翻訳は Claude（APIキー設定済み）でのみ使えます。';
+
+  @override
+  String batchQueued(int count) {
+    return '$count冊をバッチ翻訳に追加しました';
+  }
+
+  @override
+  String get batchQueueTitle => 'バッチ翻訳';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return 'バッチ翻訳中・$count冊';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return 'リクエスト $done/$total 件処理済み';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return 'リクエスト $count 件を送信中';
+  }
+
+  @override
+  String get batchTranslationPreparing => '用語集とリクエストを準備中';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return 'バッチ翻訳完了・$count冊';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '未翻訳の段落が $count 件残っています';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total 段落';
+  }
+
+  @override
+  String get batchStageQueued => '待機中';
+
+  @override
+  String get batchStagePreparing => '用語集を作成中';
+
+  @override
+  String get batchStageTranslating => 'バッチ処理中';
+
+  @override
+  String get batchStageDone => '完了';
+
+  @override
+  String get batchStageFailed => '失敗';
+
+  @override
+  String get batchStageCanceled => 'キャンセル';
+
+  @override
+  String get batchCancelAll => 'すべて停止';
+
+  @override
+  String get batchCancelAllConfirm => '処理済みのリクエストは課金され、結果は保存されます。残りはキャンセルされます。';
+
+  @override
+  String get batchClearFinished => '完了分を消去';
+
+  @override
+  String get batchFinishRest => '残りを今すぐ翻訳';
+
+  @override
+  String batchSaved(String amount) {
+    return '今日バッチで $amount 節約';
+  }
+
+  @override
+  String get batchApiError => 'Batch API に接続できません。再試行中。';
 }

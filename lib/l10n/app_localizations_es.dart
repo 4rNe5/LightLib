@@ -2725,60 +2725,201 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los mismos ajustes que «Aa» en el lector: lo que cambies aquí se aplica a todos los libros.';
 
   @override
-  String get webEinkTitle => 'Lector de tinta electrónica (USB)';
+  String get einkUsbTitle => 'Lector de tinta electrónica (USB)';
 
   @override
-  String get webEinkHint =>
+  String get einkUsbHint =>
       'Para un lector sin red. 1. Elige libros y crea un zip. 2. Conecta el lector por USB y copia el zip tal cual en la raíz de su almacenamiento (o en Download). 3. En LightLib E-ink, toca «Desde USB». Lo que leas en el lector se queda en el lector.';
 
   @override
-  String get webEinkReading => 'Libros en lectura';
+  String get einkUsbReading => 'Libros en lectura';
 
   @override
-  String get webEinkAll => 'Todos';
+  String get einkUsbAll => 'Todos';
 
   @override
-  String get webEinkNone => 'Ninguno';
+  String get einkUsbNone => 'Ninguno';
 
   @override
-  String webEinkSelected(int count, String size) {
+  String einkUsbSelected(int count, String size) {
     return 'Libros: $count · $size';
   }
 
   @override
-  String get webEinkTranslated => 'Versión traducida si la hay';
+  String get einkUsbTranslated => 'Versión traducida si la hay';
 
   @override
-  String get webEinkTranslatedHint =>
+  String get einkUsbTranslatedHint =>
       'Los libros con traducciones en tu cuenta van traducidos (los párrafos sin traducir quedan en el original).';
 
   @override
-  String webEinkParagraphs(int count) {
+  String einkUsbParagraphs(int count) {
     return 'traducidos: $count párrafos';
   }
 
   @override
-  String get webEinkMake => 'Crear zip';
+  String get einkUsbMake => 'Crear zip';
 
   @override
-  String webEinkMaking(int done, int total) {
-    return 'Obteniendo libros $done/$total';
+  String einkUsbMaking(int done, int total) {
+    return 'Empaquetando libros $done/$total';
   }
 
   @override
-  String webEinkDone(String name) {
+  String einkUsbDone(String name) {
     return '$name guardado. Cópialo tal cual al lector.';
   }
 
   @override
-  String webEinkFailed(String error) {
+  String einkUsbFailed(String error) {
     return 'No se pudo crear el zip: $error';
   }
 
   @override
-  String get webEinkEmpty =>
+  String get einkUsbEmpty =>
       'Aún no hay libros de la cuenta aquí. Sincroniza primero.';
 
   @override
-  String get webEinkSignIn => 'Inicia sesión primero en Sincronización.';
+  String get einkUsbSignIn => 'Inicia sesión primero en Sincronización.';
+
+  @override
+  String get einkUsbHintDevice =>
+      'Para un lector de tinta electrónica sin red, con los libros de este teléfono: no se descarga nada. 1. Elige libros y crea un zip (se guarda en la carpeta Download del teléfono). 2. Cópialo tal cual a la raíz del almacenamiento del lector (o a su carpeta Download), por USB a través de un ordenador o con un cable OTG. 3. En LightLib E-ink, toca \"Desde USB\". Lo que leas en el lector se queda en el lector.';
+
+  @override
+  String get einkUsbTranslatedHintDevice =>
+      'Los libros con traducciones guardadas en este teléfono van traducidos (los párrafos sin traducir quedan en el original).';
+
+  @override
+  String get einkUsbEmptyDevice => 'Aún no hay libros EPUB en este teléfono.';
+
+  @override
+  String einkUsbSavedDownloads(String name) {
+    return 'Guardado en Download como $name.';
+  }
+
+  @override
+  String einkUsbSavedApp(String path) {
+    return 'Guardado en la carpeta de la app ($path). Compártelo para moverlo.';
+  }
+
+  @override
+  String get einkUsbShare => 'Compartir';
+
+  @override
+  String einkUsbMissing(String titles) {
+    return 'Omitidos (archivo ilegible): $titles';
+  }
+
+  @override
+  String get einkUsbFilter => 'Título o autor';
+
+  @override
+  String get einkUsbTile =>
+      'Zip con los libros de este teléfono para un lector sin red';
+
+  @override
+  String get batchTranslate => 'Traducción por lotes';
+
+  @override
+  String get batchTranslateChoiceTitle => 'Cómo traducir';
+
+  @override
+  String get batchTranslateRealtime => 'Ahora (tiempo real)';
+
+  @override
+  String get batchTranslateRealtimeHint =>
+      'Se puede leer a medida que se traduce. Precio completo.';
+
+  @override
+  String get batchTranslateBatch => 'Lote (mitad de precio)';
+
+  @override
+  String get batchTranslateBatchHint =>
+      'API Batch de Claude: mitad de coste, suele terminar en una hora (24 h como máximo). Te avisamos al terminar.';
+
+  @override
+  String get batchNeedsClaude =>
+      'La traducción por lotes requiere Claude con clave API.';
+
+  @override
+  String batchQueued(int count) {
+    return '$count libros añadidos a la traducción por lotes';
+  }
+
+  @override
+  String get batchQueueTitle => 'Traducción por lotes';
+
+  @override
+  String batchTranslationNoticeTitle(int count) {
+    return 'Traduciendo por lotes · $count libros';
+  }
+
+  @override
+  String batchTranslationRequests(int done, int total) {
+    return '$done de $total solicitudes respondidas';
+  }
+
+  @override
+  String batchTranslationWaiting(int count) {
+    return 'Enviando $count solicitudes';
+  }
+
+  @override
+  String get batchTranslationPreparing => 'Preparando glosarios y solicitudes';
+
+  @override
+  String batchTranslationNoticeDone(int count) {
+    return 'Traducción por lotes terminada · $count libros';
+  }
+
+  @override
+  String batchTranslationLeft(int count) {
+    return '$count párrafos sin traducir';
+  }
+
+  @override
+  String batchBookProgress(int done, int total) {
+    return '$done/$total párrafos';
+  }
+
+  @override
+  String get batchStageQueued => 'En cola';
+
+  @override
+  String get batchStagePreparing => 'Creando glosario';
+
+  @override
+  String get batchStageTranslating => 'En lote';
+
+  @override
+  String get batchStageDone => 'Terminado';
+
+  @override
+  String get batchStageFailed => 'Error';
+
+  @override
+  String get batchStageCanceled => 'Cancelado';
+
+  @override
+  String get batchCancelAll => 'Detener todo';
+
+  @override
+  String get batchCancelAllConfirm =>
+      'Las solicitudes ya respondidas se cobran y se conservan. El resto se cancela.';
+
+  @override
+  String get batchClearFinished => 'Quitar terminados';
+
+  @override
+  String get batchFinishRest => 'Traducir el resto ahora';
+
+  @override
+  String batchSaved(String amount) {
+    return 'Hoy has ahorrado $amount con lotes';
+  }
+
+  @override
+  String get batchApiError =>
+      'No se pudo conectar con la API Batch. Reintentando.';
 }

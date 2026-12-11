@@ -4792,91 +4792,313 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'E-ink reader (USB)'**
-  String get webEinkTitle;
+  String get einkUsbTitle;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'For an e-ink reader without a network. 1. Choose books and make a zip. 2. Connect the reader by USB and copy the zip as it is to the top of its storage (or its Download folder). 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.'**
-  String get webEinkHint;
+  String get einkUsbHint;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Books being read'**
-  String get webEinkReading;
+  String get einkUsbReading;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'All'**
-  String get webEinkAll;
+  String get einkUsbAll;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'None'**
-  String get webEinkNone;
+  String get einkUsbNone;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Books: {count} · {size}'**
-  String webEinkSelected(int count, String size);
+  String einkUsbSelected(int count, String size);
 
   /// Web settings: switch - books with translations go to the e-ink reader translated
   ///
   /// In en, this message translates to:
   /// **'Translated copy where there is one'**
-  String get webEinkTranslated;
+  String get einkUsbTranslated;
 
   /// Web settings: what the e-ink translated-copy switch does
   ///
   /// In en, this message translates to:
   /// **'Books translated on your account go translated (untranslated paragraphs stay in the original).'**
-  String get webEinkTranslatedHint;
+  String get einkUsbTranslatedHint;
 
   /// Web settings: how much of a book the account has translated
   ///
   /// In en, this message translates to:
   /// **'translated: {count} paragraphs'**
-  String webEinkParagraphs(int count);
+  String einkUsbParagraphs(int count);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Make zip'**
-  String get webEinkMake;
+  String get einkUsbMake;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
-  /// **'Fetching books {done}/{total}'**
-  String webEinkMaking(int done, int total);
+  /// **'Packing books {done}/{total}'**
+  String einkUsbMaking(int done, int total);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'{name} is saved. Copy it to the reader as it is.'**
-  String webEinkDone(String name);
+  String einkUsbDone(String name);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Could not make the zip: {error}'**
-  String webEinkFailed(String error);
+  String einkUsbFailed(String error);
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'The account has no books here yet. Sync first.'**
-  String get webEinkEmpty;
+  String get einkUsbEmpty;
 
   /// Web settings: making a zip of books for the e-ink reader without a network
   ///
   /// In en, this message translates to:
   /// **'Sign in under Sync first.'**
-  String get webEinkSignIn;
+  String get einkUsbSignIn;
+
+  /// App settings: making a zip of this phone's books for the e-ink reader without a network
+  ///
+  /// In en, this message translates to:
+  /// **'For an e-ink reader without a network, made from the books on this phone - nothing is downloaded. 1. Choose books and make a zip (saved in the phone\'s Download folder). 2. Copy it as it is to the top of the reader\'s storage (or its Download folder), over USB through a computer or with an OTG cable. 3. In LightLib E-ink, tap \"From USB\". Where you read on the reader stays on the reader.'**
+  String get einkUsbHintDevice;
+
+  /// App settings: what the e-ink translated-copy switch does
+  ///
+  /// In en, this message translates to:
+  /// **'Books with translations saved on this phone go translated (untranslated paragraphs stay in the original).'**
+  String get einkUsbTranslatedHintDevice;
+
+  /// App settings: the e-ink zip has no books to choose from
+  ///
+  /// In en, this message translates to:
+  /// **'No EPUB books on this phone yet.'**
+  String get einkUsbEmptyDevice;
+
+  /// App settings: where the e-ink zip was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in Download as {name}.'**
+  String einkUsbSavedDownloads(String name);
+
+  /// App settings: the e-ink zip could not go to Download
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in the app\'s folder ({path}). Share it to move it elsewhere.'**
+  String einkUsbSavedApp(String path);
+
+  /// App settings: share the e-ink zip just made
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get einkUsbShare;
+
+  /// Settings: books the e-ink zip could not take
+  ///
+  /// In en, this message translates to:
+  /// **'Left out (file not readable): {titles}'**
+  String einkUsbMissing(String titles);
+
+  /// Settings: filter the books of the e-ink zip
+  ///
+  /// In en, this message translates to:
+  /// **'Title or author'**
+  String get einkUsbFilter;
+
+  /// App settings: the row that opens the e-ink zip page
+  ///
+  /// In en, this message translates to:
+  /// **'Zip of this phone\'s books for a reader without a network'**
+  String get einkUsbTile;
+
+  /// Book page / library selection: translate with Claude batches
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translate'**
+  String get batchTranslate;
+
+  /// Choice of how to translate a whole book
+  ///
+  /// In en, this message translates to:
+  /// **'How to translate'**
+  String get batchTranslateChoiceTitle;
+
+  /// Choice: translate now, request by request
+  ///
+  /// In en, this message translates to:
+  /// **'Now (real time)'**
+  String get batchTranslateRealtime;
+
+  /// What real-time translation means
+  ///
+  /// In en, this message translates to:
+  /// **'Readable as each part is translated. Full price.'**
+  String get batchTranslateRealtimeHint;
+
+  /// Choice: translate with the Batch API
+  ///
+  /// In en, this message translates to:
+  /// **'Batch (half price)'**
+  String get batchTranslateBatch;
+
+  /// What batch translation means
+  ///
+  /// In en, this message translates to:
+  /// **'Claude\'s Batch API: half the cost, usually done within an hour (24 h at most). You\'re notified when it\'s done.'**
+  String get batchTranslateBatchHint;
+
+  /// Batch translation asked for without Claude set up
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation needs Claude with an API key.'**
+  String get batchNeedsClaude;
+
+  /// Snack bar: books added to the batch queue
+  ///
+  /// In en, this message translates to:
+  /// **'{count} books queued for batch translation'**
+  String batchQueued(int count);
+
+  /// Library card: the batch translation queue
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation'**
+  String get batchQueueTitle;
+
+  /// Notification title while books are in batches
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translating {count} books'**
+  String batchTranslationNoticeTitle(int count);
+
+  /// Batch progress: requests the API has answered
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} requests answered'**
+  String batchTranslationRequests(int done, int total);
+
+  /// Batch progress: requests about to be sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {count} requests'**
+  String batchTranslationWaiting(int count);
+
+  /// Batch progress: glossaries and requests being made
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing glossaries and requests'**
+  String get batchTranslationPreparing;
+
+  /// Notification: batch translation finished
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation finished · {count} books'**
+  String batchTranslationNoticeDone(int count);
+
+  /// Paragraphs a batch did not translate
+  ///
+  /// In en, this message translates to:
+  /// **'{count} paragraphs left untranslated'**
+  String batchTranslationLeft(int count);
+
+  /// Batch queue: a book's translated paragraphs
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} paragraphs'**
+  String batchBookProgress(int done, int total);
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get batchStageQueued;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Making glossary'**
+  String get batchStagePreparing;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'In a batch'**
+  String get batchStageTranslating;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get batchStageDone;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get batchStageFailed;
+
+  /// Batch queue stage
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get batchStageCanceled;
+
+  /// Batch queue: stop every batch
+  ///
+  /// In en, this message translates to:
+  /// **'Stop all'**
+  String get batchCancelAll;
+
+  /// Confirmation before stopping every batch
+  ///
+  /// In en, this message translates to:
+  /// **'Requests already answered are still billed and kept. The rest is canceled.'**
+  String get batchCancelAllConfirm;
+
+  /// Batch queue: remove finished books from the list
+  ///
+  /// In en, this message translates to:
+  /// **'Clear finished'**
+  String get batchClearFinished;
+
+  /// Batch queue: translate what a batch left, in real time
+  ///
+  /// In en, this message translates to:
+  /// **'Translate the rest now'**
+  String get batchFinishRest;
+
+  /// Batch queue: what batches saved today
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {amount} today with batches'**
+  String batchSaved(String amount);
+
+  /// Batch queue: the API could not be reached
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the Batch API. Retrying.'**
+  String get batchApiError;
 }
 
 class _AppLocalizationsDelegate
