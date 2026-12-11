@@ -1,6 +1,9 @@
 package dev.arne5.lightlib.eink.ui;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,6 +22,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import dev.arne5.lightlib.eink.App;
@@ -38,6 +42,12 @@ import dev.arne5.lightlib.eink.render.Pager;
  * last (a newer place from another device wins), turns with the keys or a
  * tap at either side, and writes each page's place - a CFI the phone and
  * the web read too - to the account a little after the turning stops.
+ *
+ * Made for a slow e-ink reader (a Crema Carta G: one 1 GHz core): the
+ * chapter next to the one read is laid out while the page is read, so a
+ * turn into it does not wait; a button held turns to the next chapter
+ * instead of turning page after page; the panel can be cleared of ghosts
+ * every so many pages.
  */
 public final class ReaderActivity extends Activity {
     public static final String MD5 = "md5";
@@ -60,6 +70,30 @@ public final class ReaderActivity extends Activity {
     private Pager pager;
     private int page;
     private boolean busy = true;
+
+    /** A section laid out ahead, off the main thread, for the next turn into it. */
+    private static final class Laid {
+        final int index;
+        final Flow flow;
+        final Pager pager;
+        final int generation;
+
+        Laid(int index, Flow flow, Pager pager, int generation) {
+            this.index = index;
+            this.flow = flow;
+            this.pager = pager;
+            this.generation = generation;
+        }
+    }
+
+    /** Set and read on the layout thread (App.WORK) only. */
+    private Laid ahead;
+    /** Counts settings changes: a section laid out for older ones is not used. */
+    private volatile int generation;
+    /** The section being laid out ahead (main thread), -1 for none. */
+    private int aheadAsked = -1;
+    /** Pages turned since the panel was last cleared. */
+    private int turns;
 
     private final Runnable push = new Runnable() {
         @Override
@@ -90,14 +124,15 @@ public final class ReaderActivity extends Activity {
             public boolean onTouch(View v, MotionEvent e) {
                 if (e.getAction() != MotionEvent.ACTION_UP) return true;
                 float x = e.getX() / Math.max(1, v.getWidth());
+                int taps = store.taps();
                 if (menu.getVisibility() == View.VISIBLE) {
                     menu.setVisibility(View.GONE);
-                } else if (x < 0.3f) {
-                    turn(-1);
-                } else if (x > 0.7f) {
+                } else if (taps != Store.TAPS_OFF && x < 0.3f) {
+                    turn(taps == Store.TAPS_FORWARD ? 1 : -1);
+                } else if (taps != Store.TAPS_OFF && x > 0.7f) {
                     turn(1);
                 } else {
-                    menu.setVisibility(View.VISIBLE);
+                    showMenu();
                 }
                 return true;
             }
@@ -208,24 +243,89 @@ public final class ReaderActivity extends Activity {
         s.lineSpacing = store.lineSpacing() / 10f;
         s.ruby = store.ruby();
         s.density = getResources().getDisplayMetrics().density;
+        s.bold = store.bold();
+        s.paragraphGap = Math.round(store.paragraphGap() / 10f * s.textSize * s.lineSpacing);
         return s;
     }
 
     /** Lays out section [index] (book.sections) for a view of [w] x [h]. Off the main thread. */
     private void layOut(int index, int w, int h) throws IOException {
-        Book.Section s = book.sections.get(index);
-        if (flow == null || flowOf != index) {
-            flow = new Flow(book.document(s), s.item.path);
-            flowOf = index;
+        long t0 = android.os.SystemClock.uptimeMillis();
+        Laid laid = takeAhead(index);
+        boolean wasAhead = laid != null;
+        if (laid == null) {
+            Flow f = flow != null && flowOf == index ? flow : null;
+            laid = build(index, f, w, h);
         }
+        android.util.Log.i("Reader", "section " + index + ": " + laid.pager.pages.size() + " pages, "
+                + (wasAhead ? "laid out ahead" : "laid out now") + " in " + (android.os.SystemClock.uptimeMillis() - t0) + " ms");
+        flow = laid.flow;
+        flowOf = index;
+        pager = laid.pager;
+        sectionAt = index;
+    }
+
+    /** The section laid out ahead, if it is [index] and for the settings of now. Layout thread. */
+    private Laid takeAhead(int index) {
+        Laid a = ahead;
+        if (a == null || a.index != index || a.generation != generation) return null;
+        ahead = null;
+        return a;
+    }
+
+    /** Section [index] read ([f]: already read) and cut into pages. Layout thread; changes no field but the view's margins. */
+    private Laid build(int index, Flow f, int w, int h) throws IOException {
+        int gen = generation;
+        Book.Section s = book.sections.get(index);
+        if (f == null) f = new Flow(book.document(s), s.item.path);
         Pager.Settings settings = settings();
         int mx = Math.round(store.margin() * settings.density);
         int top = Math.round(Math.max(12, store.margin() * 0.6f) * settings.density);
+        if (store.statusLine()) top += view.headerHeight();
         int rubyRoom = settings.ruby ? Math.round(settings.textSize * 0.55f) : 0;
         view.setMargins(mx, top, rubyRoom);
         int height = h - top - view.footerHeight();
-        pager = new Pager(flow, book, getResources(), Math.max(50, w - 2 * mx), Math.max(50, height), settings);
-        sectionAt = index;
+        Pager p = new Pager(f, book, getResources(), Math.max(50, w - 2 * mx), Math.max(50, height), settings);
+        return new Laid(index, f, p, gen);
+    }
+
+    /**
+     * Near a section's end (or its start), the section after it (before
+     * it) is laid out on the layout thread while this page is read: one
+     * core takes seconds over a long chapter, and the turn into it would
+     * wait for all of it.
+     */
+    private void layOutAhead() {
+        if (busy || pager == null) return;
+        int dir = page >= pager.pages.size() - 3 ? 1 : page <= 1 ? -1 : 0;
+        if (dir == 0) return;
+        final int index = adjacentLinear(sectionAt, dir);
+        if (index < 0 || index == aheadAsked) return;
+        aheadAsked = index;
+        final int w = view.getWidth();
+        final int h = view.getHeight();
+        App.WORK.execute(new Runnable() {
+            @Override
+            public void run() {
+                Laid a = ahead;
+                if (a != null && a.index == index && a.generation == generation) return;
+                try {
+                    long t0 = android.os.SystemClock.uptimeMillis();
+                    ahead = build(index, null, w, h);
+                    android.util.Log.i("Reader", "section " + index + " laid out ahead in "
+                            + (android.os.SystemClock.uptimeMillis() - t0) + " ms");
+                } catch (Exception | OutOfMemoryError e) {
+                    // Laid out when it is turned to, as before.
+                    ahead = null;
+                }
+            }
+        });
+    }
+
+    /** The settings changed: nothing laid out before is used. */
+    private void forgetAhead() {
+        generation++;
+        aheadAsked = -1;
     }
 
     // --- turning --------------------------------------------------------------
@@ -243,6 +343,7 @@ public final class ReaderActivity extends Activity {
         if (next >= 0 && next < pager.pages.size()) {
             page = next;
             show(true);
+            clearPanelSometimes();
             return;
         }
         final int section = adjacentLinear(sectionAt, dir);
@@ -270,6 +371,62 @@ public final class ReaderActivity extends Activity {
                     @Override
                     public void run() {
                         busy = false;
+                        aheadAsked = -1;
+                        show(true);
+                        clearPanelSometimes();
+                    }
+                });
+            }
+        });
+    }
+
+    /** Every [Store.refreshEvery] turns, the panel is cleared of what earlier pages left. */
+    private void clearPanelSometimes() {
+        int every = store.refreshEvery();
+        if (every <= 0) return;
+        if (++turns >= every) {
+            turns = 0;
+            view.flash();
+        }
+    }
+
+    /**
+     * A button held: on to the next chapter's start, or back to this
+     * chapter's start (the one before when already there).
+     */
+    private void chapter(int dir) {
+        if (busy || pager == null) return;
+        if (dir < 0 && page > 0) {
+            page = 0;
+            show(true);
+            return;
+        }
+        int section = adjacentLinear(sectionAt, dir);
+        if (section < 0) return;
+        goSection(section, 0, null);
+    }
+
+    /** Opens section [index] at [within] of it, or at [pos] when given. */
+    private void goSection(final int index, final double within, final Flow.Pos pos) {
+        if (busy) return;
+        busy = true;
+        final int w = view.getWidth();
+        final int h = view.getHeight();
+        App.WORK.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    layOut(index, w, h);
+                    page = pos != null ? pager.pageOf(pos)
+                            : Math.min(pager.pages.size() - 1, (int) Math.floor(within * pager.pages.size()));
+                } catch (IOException | RuntimeException ignored) {
+                    // Stays where it was.
+                }
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        busy = false;
+                        aheadAsked = -1;
                         show(true);
                     }
                 });
@@ -286,7 +443,9 @@ public final class ReaderActivity extends Activity {
         double fraction = book.fraction(s, (page + 1) / (double) pager.pages.size());
         String foot = getString(R.string.reader_page, page + 1, pager.pages.size()) + "  ·  " + Math.round(fraction * 100) + "%";
         int chapter = chapterAt(sectionAt);
+        status();
         view.show(book, p, chapter < 0 ? null : tocEntries().get(chapter).title, foot);
+        layOutAhead();
         boolean last = adjacentLinear(sectionAt, 1) < 0 && page == pager.pages.size() - 1;
         String cfi = flow.cfiAt(s.cfi, p.start);
         if (record || last) {
@@ -294,6 +453,31 @@ public final class ReaderActivity extends Activity {
             main.removeCallbacks(push);
             main.postDelayed(push, PUSH_AFTER_MS);
         }
+    }
+
+    /**
+     * The time and the battery over the page, as of this page: set when a
+     * page is drawn and never on their own - a clock that ticked would
+     * redraw the panel every minute.
+     */
+    private void status() {
+        if (!store.statusLine()) {
+            view.setStatus(null, null);
+            return;
+        }
+        String time = android.text.format.DateFormat.getTimeFormat(this).format(new Date());
+        String battery = "";
+        Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b != null) {
+            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int state = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            if (level >= 0 && scale > 0) {
+                boolean charging = state == BatteryManager.BATTERY_STATUS_CHARGING;
+                battery = getString(charging ? R.string.reader_charging : R.string.reader_battery, level * 100 / scale);
+            }
+        }
+        view.setStatus(time, battery);
     }
 
     private void pushNow() {
@@ -335,48 +519,77 @@ public final class ReaderActivity extends Activity {
         }
     }
 
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
+    /** +1 for a key that turns on, -1 back, 0 for others; the reader may swap the two. */
+    private int keyDirection(int keyCode) {
+        int dir;
         switch (keyCode) {
             case KeyEvent.KEYCODE_VOLUME_DOWN:
             case KeyEvent.KEYCODE_PAGE_DOWN:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_DPAD_DOWN:
             case KeyEvent.KEYCODE_SPACE:
-                turn(1);
-                return true;
+                dir = 1;
+                break;
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_PAGE_UP:
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_UP:
-                turn(-1);
-                return true;
-            case KeyEvent.KEYCODE_MENU:
-                menu.setVisibility(menu.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-                return true;
+                dir = -1;
+                break;
             default:
-                return super.onKeyDown(keyCode, event);
+                return 0;
         }
+        // Only the side buttons: a keyboard's arrows keep their way.
+        boolean side = keyCode == KeyEvent.KEYCODE_PAGE_DOWN || keyCode == KeyEvent.KEYCODE_PAGE_UP
+                || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP;
+        return side && store.keysSwapped() ? -dir : dir;
+    }
+
+    /**
+     * A page button turns when it is let go; held, it goes to the next
+     * chapter (or this one's start) once. Before, a held button turned
+     * page after page, each drawn in full on the panel.
+     */
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            if (menu.getVisibility() == View.VISIBLE) menu.setVisibility(View.GONE);
+            else showMenu();
+            return true;
+        }
+        if (keyDirection(keyCode) == 0) return super.onKeyDown(keyCode, event);
+        if (event.getRepeatCount() == 0) event.startTracking();
+        return true;
+    }
+
+    @Override
+    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+        int dir = keyDirection(keyCode);
+        if (dir == 0) return super.onKeyLongPress(keyCode, event);
+        chapter(dir);
+        return true;
     }
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
-        // The volume keys turn pages: no volume panel.
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) return true;
-        return super.onKeyUp(keyCode, event);
+        int dir = keyDirection(keyCode);
+        if (dir == 0) return super.onKeyUp(keyCode, event);
+        // (After a long press the release is marked canceled.)
+        if (event.isTracking() && !event.isCanceled()) turn(dir);
+        return true;
     }
 
     // --- the menu ---------------------------------------------------------------
 
     private TextView menuSize;
-    private Button menuSpacing;
-    private Button menuMargins;
-    private Button menuRuby;
+    private final List<Button> menuToggles = new ArrayList<>();
+    private List<ReaderOptions.Option> toggles;
 
     /**
-     * The panel over the page's top: back to the shelf, the title, the
-     * table of contents; under them how the page is set, each button
-     * saying what it is at now.
+     * The panel over the page's top: back to the shelf, the title,
+     * bookmarks, a place by its percent, the table of contents; under them
+     * how the page is set, each button saying what it is at now and
+     * stepping on to the next value when pressed.
      */
     private LinearLayout buildMenu() {
         LinearLayout box = new LinearLayout(this);
@@ -395,8 +608,20 @@ public final class ReaderActivity extends Activity {
         }));
         String title = getIntent().getStringExtra(TITLE);
         TextView name = Ui.oneLine(Ui.text(this, title == null ? "" : title, 17, true));
-        name.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        name.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         top.addView(name, Ui.weight(1));
+        top.addView(Ui.pill(this, getString(R.string.reader_bookmarks), false, new Runnable() {
+            @Override
+            public void run() {
+                bookmarks();
+            }
+        }), Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 6, 0));
+        top.addView(Ui.pill(this, getString(R.string.reader_jump), false, new Runnable() {
+            @Override
+            public void run() {
+                jump();
+            }
+        }), Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 6, 0));
         top.addView(Ui.pill(this, getString(R.string.reader_toc), true, new Runnable() {
             @Override
             public void run() {
@@ -428,34 +653,33 @@ public final class ReaderActivity extends Activity {
         }));
         box.addView(size, Ui.margins(Ui.fill(), this, 0, 14, 0, 0));
 
-        LinearLayout set = new LinearLayout(this);
-        menuSpacing = Ui.pill(this, "", false, new Runnable() {
-            @Override
-            public void run() {
-                int s = store.lineSpacing();
-                store.setLineSpacing(s >= 22 ? 15 : s + 2);
-                relayout();
+        // How the page is set, how the reader turns (the settings page has the same).
+        toggles = ReaderOptions.all(this, store);
+
+        // Three to a row.
+        LinearLayout row = null;
+        for (int i = 0; i < toggles.size(); i++) {
+            final ReaderOptions.Option t = toggles.get(i);
+            if (i % 3 == 0) {
+                row = new LinearLayout(this);
+                box.addView(row, Ui.margins(Ui.fill(), this, 0, 10, 0, 0));
             }
-        });
-        set.addView(menuSpacing, Ui.margins(Ui.weight(1), this, 0, 0, 4, 0));
-        menuMargins = Ui.pill(this, "", false, new Runnable() {
-            @Override
-            public void run() {
-                int m = store.margin();
-                store.setMargin(m >= 48 ? 12 : m + 12);
-                relayout();
-            }
-        });
-        set.addView(menuMargins, Ui.margins(Ui.weight(1), this, 4, 0, 4, 0));
-        menuRuby = Ui.pill(this, "", false, new Runnable() {
-            @Override
-            public void run() {
-                store.setRuby(!store.ruby());
-                relayout();
-            }
-        });
-        set.addView(menuRuby, Ui.margins(Ui.weight(1), this, 4, 0, 0, 0));
-        box.addView(set, Ui.margins(Ui.fill(), this, 0, 10, 0, 0));
+            int column = i % 3;
+            Button b = Ui.pill(this, "", false, new Runnable() {
+                @Override
+                public void run() {
+                    t.next();
+                    if (t.relays()) relayout();
+                    else refreshMenu();
+                }
+            });
+            b.setSingleLine(true);
+            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            menuToggles.add(b);
+            row.addView(b, Ui.margins(Ui.weight(1), this, column == 0 ? 0 : 4, 0, column == 2 ? 0 : 4, 0));
+        }
+        TextView hint = Ui.note(this, getString(R.string.reader_keys_hint), 13);
+        box.addView(hint, Ui.margins(Ui.fill(), this, 2, 12, 0, 0));
         refreshMenu();
 
         View rule = new View(this);
@@ -467,21 +691,37 @@ public final class ReaderActivity extends Activity {
         return outer;
     }
 
+    private void showMenu() {
+        // (The settings page may have changed them: the menu says what they are now.)
+        refreshMenu();
+        menu.setVisibility(View.VISIBLE);
+    }
+
     /** Each setting's button says what it is at. */
     private void refreshMenu() {
         if (menuSize == null) return;
         menuSize.setText(String.valueOf(store.fontSize()));
-        menuSpacing.setText(getString(R.string.reader_spacing) + " " + (store.lineSpacing() / 10) + "." + (store.lineSpacing() % 10));
-        menuMargins.setText(getString(R.string.reader_margins) + " " + store.margin());
-        menuRuby.setText(getString(R.string.reader_ruby) + " " + getString(store.ruby() ? R.string.reader_on : R.string.reader_off));
+        for (int i = 0; i < toggles.size(); i++) menuToggles.get(i).setText(toggles.get(i).label());
     }
+
+    /**
+     * Where the reader was when the settings began to change: kept while
+     * they change, for the page shown after a new layout seldom starts
+     * where the old one did - each change would go back a little more.
+     * Good while [anchorSection]/[anchorPage] are the page on screen.
+     */
+    private Flow.Pos anchor;
+    private int anchorSection = -1;
+    private int anchorPage = -1;
 
     /** Lays the section out again (new settings) and keeps the place shown. */
     private void relayout() {
         refreshMenu();
+        forgetAhead();
         if (busy || pager == null) return;
         busy = true;
-        final Flow.Pos at = pager.pages.get(page).start;
+        if (anchor == null || anchorSection != sectionAt || anchorPage != page) anchor = pager.pages.get(page).start;
+        final Flow.Pos at = anchor;
         final int w = view.getWidth();
         final int h = view.getHeight();
         App.WORK.execute(new Runnable() {
@@ -497,9 +737,139 @@ public final class ReaderActivity extends Activity {
                     @Override
                     public void run() {
                         busy = false;
+                        anchorSection = sectionAt;
+                        anchorPage = page;
                         show(false);
                     }
                 });
+            }
+        });
+    }
+
+    // --- bookmarks and places -----------------------------------------------------
+
+    /** Where the page on screen starts, as a CFI. */
+    private String cfiHere() {
+        Book.Section s = book.sections.get(sectionAt);
+        return flow.cfiAt(s.cfi, pager.pages.get(page).start);
+    }
+
+    private double fractionHere() {
+        return book.fraction(book.sections.get(sectionAt), (page + 1) / (double) pager.pages.size());
+    }
+
+    /** The page of this section that [cfi] falls on, -1 when it is in another section or not found. */
+    private int pageOfCfi(String cfi) {
+        try {
+            Cfi.Parsed parsed = Cfi.parse(cfi);
+            Book.Section s = book.sectionOf(parsed, opf);
+            if (s == null || book.indexOf(s) != sectionAt) return -1;
+            return pager.pageOf(flow.posOf(Cfi.resolveNearest(flow.root, parsed)));
+        } catch (RuntimeException e) {
+            return -1;
+        }
+    }
+
+    /**
+     * The book's bookmarks, the first line marking this page (or taking
+     * its mark away). Kept on this device.
+     */
+    private void bookmarks() {
+        if (book == null || pager == null || busy) return;
+        final List<Store.Bookmark> marks = store.bookmarks(md5);
+        final List<Store.Bookmark> here = new ArrayList<>();
+        for (Store.Bookmark m : marks) if (pageOfCfi(m.cfi) == page) here.add(m);
+        List<String> labels = new ArrayList<>();
+        List<Integer> depths = new ArrayList<>();
+        labels.add(getString(here.isEmpty() ? R.string.reader_bookmark_add : R.string.reader_bookmark_remove));
+        depths.add(0);
+        if (marks.isEmpty()) {
+            labels.add(getString(R.string.reader_bookmarks_none));
+            depths.add(1);
+        }
+        for (Store.Bookmark m : marks) {
+            String label = m.label.isEmpty() ? "…" : m.label;
+            labels.add(label + "  ·  " + Math.round(m.fraction * 100) + "%");
+            depths.add(1);
+        }
+        Ui.choose(this, getString(R.string.reader_bookmarks), labels, depths, -1, new Ui.ChooseListener() {
+            @Override
+            public void chose(int which) {
+                if (which == 0) {
+                    if (here.isEmpty()) {
+                        Store.Bookmark b = new Store.Bookmark();
+                        b.cfi = cfiHere();
+                        b.fraction = fractionHere();
+                        int chapter = chapterAt(sectionAt);
+                        b.label = chapter < 0 ? "" : tocEntries().get(chapter).title;
+                        b.at = System.currentTimeMillis();
+                        marks.add(b);
+                    } else {
+                        marks.removeAll(here);
+                    }
+                    store.setBookmarks(md5, marks);
+                    Ui.toast(ReaderActivity.this, getString(here.isEmpty() ? R.string.reader_bookmark_added : R.string.reader_bookmark_removed));
+                    return;
+                }
+                if (marks.isEmpty()) return;
+                menu.setVisibility(View.GONE);
+                goCfi(marks.get(which - 1).cfi);
+            }
+        });
+    }
+
+    /** Opens the page a CFI names. */
+    private void goCfi(final String cfi) {
+        if (busy) return;
+        busy = true;
+        final int w = view.getWidth();
+        final int h = view.getHeight();
+        App.WORK.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Cfi.Parsed parsed = Cfi.parse(cfi);
+                    Book.Section s = book.sectionOf(parsed, opf);
+                    if (s != null) {
+                        int index = book.indexOf(s);
+                        layOut(index, w, h);
+                        page = pager.pageOf(flow.posOf(Cfi.resolveNearest(flow.root, parsed)));
+                    }
+                } catch (IOException | RuntimeException ignored) {
+                    // Stays where it was.
+                }
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        busy = false;
+                        aheadAsked = -1;
+                        show(true);
+                    }
+                });
+            }
+        });
+    }
+
+    /** A place by its share of the book: the start, then every tenth. */
+    private void jump() {
+        if (book == null || pager == null || busy) return;
+        List<String> labels = new ArrayList<>();
+        List<Integer> depths = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            labels.add(i == 0 ? getString(R.string.reader_jump_start) : (i * 10) + "%");
+            depths.add(0);
+        }
+        int current = Math.min(9, (int) Math.floor(fractionHere() * 10));
+        Ui.choose(this, getString(R.string.reader_jump), labels, depths, current, new Ui.ChooseListener() {
+            @Override
+            public void chose(int which) {
+                menu.setVisibility(View.GONE);
+                if (which == 0) {
+                    goSection(firstLinear(), 0, null);
+                    return;
+                }
+                double[] at = book.sectionAt(which / 10.0);
+                goSection((int) at[0], at[1], null);
             }
         });
     }
@@ -576,6 +946,7 @@ public final class ReaderActivity extends Activity {
                     @Override
                     public void run() {
                         busy = false;
+                        aheadAsked = -1;
                         show(true);
                     }
                 });
