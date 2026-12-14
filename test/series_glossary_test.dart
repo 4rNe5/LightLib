@@ -4,9 +4,11 @@
 // when the reader has that on.
 
 // Dart imports:
+import 'dart:convert';
 import 'dart:io';
 
 // Package imports:
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -17,6 +19,7 @@ import 'package:openlib/services/library_organization.dart';
 import 'package:openlib/services/translation/book_glossary.dart';
 import 'package:openlib/services/translation/glossary_service.dart';
 import 'package:openlib/services/translation/series_glossary.dart';
+import 'package:openlib/services/translation/translation_cache.dart';
 
 class _FakePathProvider extends PathProviderPlatform {
   Future<String> _dir(String name) async {
@@ -59,6 +62,9 @@ GlossaryEntry _name(String source, String target,
         reading: reading,
         kind: GlossaryKind.person,
         edited: edited);
+
+String _of(BookGlossary g, String source) =>
+    g.entries.firstWhere((e) => e.source == source).target;
 
 BookGlossary _glossary(List<GlossaryEntry> entries) => BookGlossary(
     entries: entries, complete: true, version: BookGlossary.currentVersion);
@@ -226,7 +232,8 @@ void main() {
         expect(e.edited, isTrue);
       }
       expect((await service.load('else.epub')).entries.single.target, '준 타로');
-      expect(await seriesGlossaries('v2.epub'), hasLength(1));
+      final around = await seriesGlossaries('v2.epub');
+      expect(around.before.length + around.after.length, 1);
     });
 
     test('turned off: every volume keeps its own', () async {
@@ -237,7 +244,8 @@ void main() {
           pathOf: (file) async => '${dir.path}/$file');
       expect(changed, isEmpty);
       expect((await service.load('v2.epub')).entries.single.target, '준 타로');
-      expect(await seriesGlossaries('v2.epub'), isEmpty);
+      final none = await seriesGlossaries('v2.epub');
+      expect(none.before.length + none.after.length, 0);
       expect(await shareWithinSeries(['v1.epub', 'v2.epub']), 0);
     });
 
@@ -248,6 +256,44 @@ void main() {
           pathOf: (file) async => '${dir.path}/$file');
       expect(changed, 1);
       expect((await service.load('side.epub')).entries.single.target, '준타로');
+    });
+
+    test('volumes put in one series write each name one way, and what '
+        'was translated follows - the earlier volume\'s on a tie',
+        () async {
+      await service.save('v1.epub', _glossary([_name('エリフ', '엘리프')]));
+      await service.save('v2.epub', _glossary([_name('エリフ', '에리프')]));
+      const line = 'エリフは笑った。';
+      final a = Archive()
+        ..add(ArchiveFile.bytes(
+            'mimetype', ascii.encode('application/epub+zip')))
+        ..add(ArchiveFile.string('META-INF/container.xml',
+            '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>'))
+        ..add(ArchiveFile.string(
+            'OEBPS/book.opf',
+            '<?xml version="1.0"?><package><metadata><dc:title>物語 2</dc:title>'
+                '<dc:language>ja</dc:language></metadata>'
+                '<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>'
+                '<spine><itemref idref="c1"/></spine></package>'))
+        ..add(ArchiveFile.string(
+            'OEBPS/c1.xhtml',
+            '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml">'
+                '<head><title>t</title></head><body><p>$line</p></body></html>'));
+      File('${dir.path}/v2.epub').writeAsBytesSync(ZipEncoder().encodeBytes(a));
+      final cache = await TranslationCache.open(
+          bookFileName: 'v2.epub',
+          targetLanguage: 'ko',
+          modelId: TranslationCache.sharedModelId(lightNovel: true));
+      cache.store(line, '에리프는 웃었다.');
+      await cache.flush();
+
+      // (Given in any order: gone through by volume.)
+      final changed = await shareWithinSeries(['v2.epub', 'v1.epub'],
+          pathOf: (file) async => '${dir.path}/$file');
+      expect(changed, 1);
+      expect(_of(await service.load('v1.epub'), 'エリフ'), '엘리프');
+      expect(_of(await service.load('v2.epub'), 'エリフ'), '엘리프');
+      expect(cache.lookup(line), '엘리프는 웃었다.');
     });
   });
 }

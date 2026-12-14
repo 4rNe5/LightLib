@@ -241,4 +241,64 @@ void main() {
     expect(after.lookup(alsoIt), '“하지만 넌 안 왔잖아.”');
     expect(after.lookup(without), '시즈쿠는 돌아보았다. 시즈쿠의 머리카락이 흔들렸다.');
   });
+
+  test('opened again: a name the series writes another way is written so, '
+      'in the glossary and in what was translated', () async {
+    final dir = Directory.systemTemp.createTempSync('glossary_series');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final service = GlossaryService.instance..directory = () async => dir;
+    const line = '「新条さん」と呼ぶと、新条は振り向いた。';
+    final book = File('${dir.path}/book.epub')
+      ..writeAsBytesSync(_epub([for (var i = 0; i < 3; i++) line]));
+    File('${dir.path}/v3.epub.json').writeAsStringSync(jsonEncode({
+      'version': 5,
+      'complete': true,
+      'entries': [
+        {
+          'source': '新条',
+          'target': '신지요',
+          'reading': 'しんじよう',
+          'kind': 'person',
+        },
+      ],
+    }));
+    GlossaryService.seriesOf = (file) async => (
+          before: [
+            const BookGlossary(complete: true, entries: [
+              GlossaryEntry(
+                  source: '新条',
+                  target: '신조',
+                  reading: 'しんじょう',
+                  kind: GlossaryKind.person),
+            ]),
+          ],
+          after: <BookGlossary>[],
+        );
+    addTearDown(() => GlossaryService.seriesOf = null);
+    final cache = await TranslationCache.open(
+        bookFileName: 'v3.epub',
+        targetLanguage: 'ko',
+        modelId: TranslationCache.sharedModelId(lightNovel: true),
+        directory: dir);
+    cache.store(line, '“신지요 씨.” 하고 부르자 신지요는 돌아보았다.');
+    await cache.flush();
+    final renamed = <int>[];
+    GlossaryService.onRenamed = (bookFile, bookPath, renames) async {
+      renamed.add(await renameTranslatedNames(
+          bookFile: bookFile,
+          bookPath: bookPath,
+          renames: renames,
+          directory: dir));
+    };
+    addTearDown(() => GlossaryService.onRenamed = null);
+
+    final glossary = await service.ensure(
+        bookFile: 'v3.epub', bookPath: book.path, translator: _NoModel());
+    for (var i = 0; i < 50 && renamed.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(glossary.entries.single.target, '신조');
+    expect(renamed, [1]);
+    expect(cache.lookup(line), '“신조 씨.” 하고 부르자 신조는 돌아보았다.');
+  });
 }

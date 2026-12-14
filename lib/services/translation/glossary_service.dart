@@ -153,19 +153,39 @@ class GlossaryService extends ChangeNotifier {
           String bookFile, String bookPath, List<GlossaryEntry> dropped)?
       onDropped;
 
+  /// Called after [upgrade] with the words it writes another way now
+  /// (the series' form, a reading set right): what was translated with
+  /// the old form is written with the new one.
+  static void Function(String bookFile, String bookPath, List<GlossaryRename>)?
+      onRenamed;
+
   final Map<String, Future<BookGlossary>> _upgrading = {};
 
   /// The glossaries of the other volumes of [bookFile]'s series the
   /// library has (the app says which books those are): what they settled
   /// carries over ([inheritSeries]).
-  static Future<List<BookGlossary>> Function(String bookFile)? seriesOf;
+  static Future<SeriesGlossaries> Function(String bookFile)? seriesOf;
+
+  /// Called after a book's glossary was made or set right: the other
+  /// volumes of its series agree with it ([shareWithinSeries]).
+  static Future<void> Function(String bookFile)? onSeriesChanged;
+
+  void _tellSeries(String bookFile) {
+    final tell = onSeriesChanged;
+    if (tell == null) return;
+    unawaited(tell(bookFile).catchError((Object e) {
+      _logger.warning('Series not told', tag: 'Glossary', error: e);
+    }));
+  }
 
   Future<BookGlossary> _withSeries(
       String bookFile, BookGlossary glossary, String text) async {
     final others = seriesOf;
     if (others == null || text.isEmpty) return glossary;
     try {
-      return inheritSeries(glossary, await others(bookFile), text);
+      final series = await others(bookFile);
+      return inheritSeries(glossary, series.before, text,
+          later: series.after);
     } catch (e) {
       _logger.warning('Series glossaries not read', tag: 'Glossary', error: e);
       return glossary;
@@ -268,6 +288,16 @@ class GlossaryService extends ChangeNotifier {
       });
       onDropped?.call(bookFile, bookPath, dropped);
     }
+    final now = {for (final e in glossary.entries) e.source: e.target};
+    final renamed = [
+      for (final e in old.entries)
+        if (e.target.isNotEmpty &&
+            (now[e.source] ?? '').isNotEmpty &&
+            now[e.source] != e.target)
+          (source: e.source, from: e.target, to: now[e.source]!),
+    ];
+    if (renamed.isNotEmpty) onRenamed?.call(bookFile, bookPath, renamed);
+    _tellSeries(bookFile);
     return glossary;
   }
 
@@ -355,6 +385,7 @@ class GlossaryService extends ChangeNotifier {
       'ms': watch.elapsedMilliseconds,
     });
     await save(bookFile, glossary);
+    _tellSeries(bookFile);
     return glossary;
   }
 
