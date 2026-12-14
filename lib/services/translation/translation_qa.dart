@@ -133,6 +133,9 @@ final _cjk = RegExp(r'[\u3400-\u4DBF\u4E00-\u9FFF]');
 final _cjkOnly = RegExp(r'^[\u3400-\u4DBF\u4E00-\u9FFF々]+$');
 
 /// What follows a name in a Korean word: nothing, or a particle.
+/// What may follow a name in Korean (none, a particle, an honorific).
+Set<String> get translationParticles => _particles;
+
 const _particles = {
   '', '은', '는', '이', '가', '을', '를', '의', '와', '과', '도', '에', '야',
   '아', '랑', '로', '만', '여', '씨', '군', '양', '님', '쨩', '짱', '에게',

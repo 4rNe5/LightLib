@@ -157,6 +157,66 @@ Future<int> redoTranslationsWith({
   return marked;
 }
 
+/// Marks to be made again every paragraph of [bookFile] whose saved
+/// Korean still has a name the way it was written before its form was set
+/// right ([staleSpellings]: 아리야 where the glossary says 아랴, 신지요
+/// for 신조), as a word of its own. Renaming reached only the paragraphs
+/// whose Japanese has the name; one with アリサ or a pronoun kept the old
+/// form. How many were marked.
+Future<int> redoStaleSpellings({
+  required String bookFile,
+  required String bookPath,
+  required BookGlossary glossary,
+  Directory? directory,
+}) async {
+  final taken = {
+    for (final e in glossary.entries) ...[
+      e.target,
+      e.target.replaceAll(' ', ''),
+    ],
+  };
+  final stale = {
+    for (final e in glossary.entries) ...staleSpellings(e, taken: taken),
+  };
+  if (stale.isEmpty) return 0;
+  final words = RegExp('(?<![가-힣])(?:'
+      '${stale.map(RegExp.escape).join('|')})([가-힣]*)');
+  bool hasStale(String text) => words
+      .allMatches(text)
+      .any((m) => translationParticles.contains(m.group(1)));
+  final bytes = await AppFiles.instance.readBytes(bookPath);
+  if (bytes == null) return 0;
+  final paragraphs = await runHeavy(() => epubReaderParagraphs(bytes));
+  if (paragraphs == null || paragraphs.isEmpty) return 0;
+  var marked = 0;
+  for (final lightNovel in const [true, false]) {
+    final cache = await TranslationCache.open(
+      bookFileName: bookFile,
+      targetLanguage: _korean,
+      modelId: TranslationCache.sharedModelId(lightNovel: lightNovel),
+      directory: directory,
+    );
+    if (cache.length == 0) continue;
+    marked += cache.redo([
+      for (final p in paragraphs.toSet())
+        if (hasStale(cache.lookup(p) ?? '')) p,
+    ]);
+    await cache.flush();
+  }
+  if (marked > 0) {
+    AppLogger().info('Translations with an old spelling to make again',
+        tag: 'Glossary',
+        metadata: {
+          'book': bookFile,
+          'paragraphs': marked,
+          'forms': stale.toList(),
+        });
+    redoMarks.ring(bookFile);
+    onTranslationsToRedo?.call(bookFile);
+  }
+  return marked;
+}
+
 /// Marks to be made again what [bookFile] has translated with entries a
 /// glossary no longer has as names ([dropped]: だって = 닷테, the names
 /// check wrote 닷테 for every だって): the paragraphs with the word whose
@@ -321,5 +381,16 @@ void installTranslationRepair() {
       AppLogger().warning('Translations not set right',
           tag: 'Glossary', error: e);
     });
+    // After the renames the same upgrade asks for (queued once it has
+    // asked): what they could not reach.
+    Future(() => inTurn(
+            bookFile,
+            () => redoStaleSpellings(
+                bookFile: bookFile, bookPath: bookPath, glossary: glossary))
+        .catchError((Object e) {
+      AppLogger().warning('Translations not marked to be made again',
+          tag: 'Glossary', error: e);
+      return 0;
+    }));
   };
 }

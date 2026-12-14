@@ -175,6 +175,8 @@ Future<int> shareWithinSeries(List<String> files,
             bookFile: file, bookPath: path, renames: renames);
         await repairTranslatedNames(
             bookFile: file, bookPath: path, glossary: next);
+        await redoStaleSpellings(
+            bookFile: file, bookPath: path, glossary: next);
       });
     } catch (e) {
       AppLogger()
