@@ -28,6 +28,10 @@ import 'package:openlib/ui/pdf_viewer.dart' show launchPdfViewer;
 /// overview - what is being read, the reading record).
 final libraryDetailProvider = StateProvider<String?>((ref) => null);
 
+/// The series the library's pane shows on a wide screen (null: none). A
+/// book of it opened there ([libraryDetailProvider]) goes back to it.
+final librarySeriesPaneProvider = StateProvider<String?>((ref) => null);
+
 String bookRouteName(String bookId) => 'book:$bookId';
 String readerRouteName(String bookId) => 'reader:$bookId';
 

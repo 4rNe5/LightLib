@@ -13,6 +13,7 @@ import 'package:openlib/services/library_organization.dart';
 import 'package:openlib/services/translation/series_glossary.dart';
 import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/state/state.dart';
+import 'package:openlib/ui/adaptive.dart' show useTwoPanes;
 import 'package:openlib/ui/book_navigation.dart';
 import 'package:openlib/ui/components/glossary_sheet.dart';
 import 'package:openlib/ui/components/library_tiles.dart';
@@ -24,9 +25,29 @@ import 'package:openlib/ui/components/series_name_dialog.dart';
 /// the ones here, its volumes in order, and what can be done to the
 /// series as a whole (its glossary, a new name, undoing it).
 class SeriesPage extends ConsumerStatefulWidget {
-  const SeriesPage({super.key, required this.name});
+  const SeriesPage({
+    super.key,
+    required this.name,
+    this.inPane = false,
+    this.onClose,
+    this.onRenamed,
+    this.onOpenBook,
+  });
 
   final String name;
+
+  /// Shown in the pane beside the shelf (a wide screen): a close button
+  /// instead of "back", and its volumes open in that pane.
+  final bool inPane;
+
+  /// The pane's close button, and what undoing the series does there.
+  final VoidCallback? onClose;
+
+  /// The series got a new name.
+  final ValueChanged<String>? onRenamed;
+
+  /// A volume tapped: shown in the pane ([inPane]), else its page.
+  final ValueChanged<LibraryBook>? onOpenBook;
 
   static Route<void> route(String name) => MaterialPageRoute<void>(
         settings: RouteSettings(name: 'series:$name'),
@@ -65,6 +86,7 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
     await dataBase.setSeries(series.volumes.map((b) => b.id), next);
     if (!mounted) return;
     setState(() => _name = next);
+    widget.onRenamed?.call(next);
     ref.invalidate(libraryBooksProvider);
     unawaited(shareWithinSeries(
             [for (final b in series.volumes) b.book.getFileName()])
@@ -79,8 +101,30 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
     ref.invalidate(libraryBooksProvider);
     messenger.showSnackBar(SnackBar(
         content: Text(l10n.seriesUngrouped(series.volumes.length))));
-    navigator.maybePop();
+    if (widget.inPane) {
+      widget.onClose?.call();
+    } else {
+      navigator.maybePop();
+    }
   }
+
+  void _open(LibraryBook book) {
+    if (widget.onOpenBook != null) {
+      widget.onOpenBook!(book);
+    } else {
+      pushBookPage(Navigator.of(context), book.id);
+    }
+  }
+
+  /// In the pane: a close button where a page has "back".
+  Widget? get _leading => widget.inPane
+      ? IconButton(
+          key: const ValueKey('seriesPaneClose'),
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          icon: const Icon(Icons.close_rounded),
+          onPressed: widget.onClose,
+        )
+      : null;
 
   Future<void> _takeOut(LibraryBook book) async {
     final l10n = AppLocalizations.of(context);
@@ -125,8 +169,27 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
         seriesName: series.name,
       );
 
+  bool _stepping = false;
+
+  /// A page of its own on a screen that has room for the pane beside the
+  /// shelf (a phone unfolded): the series steps into that pane, as a
+  /// book's page does.
+  void _stepIntoPane() {
+    if (_stepping) return;
+    _stepping = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _stepping = false;
+      if (!mounted || !useTwoPanes(context)) return;
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      ref.read(librarySeriesPaneProvider.notifier).state = _name;
+      Navigator.of(context).removeRoute(route);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!widget.inPane && useTwoPanes(context)) _stepIntoPane();
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final all = ref.watch(libraryBooksProvider).valueOrNull ?? const [];
@@ -134,7 +197,12 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
     if (series == null) {
       // Undone, or its last volumes taken out: nothing left to show.
       return Scaffold(
-        appBar: AppBar(title: Text(_name)),
+        backgroundColor: widget.inPane ? Colors.transparent : null,
+        appBar: AppBar(
+            leading: _leading,
+            automaticallyImplyLeading: !widget.inPane,
+            backgroundColor: widget.inPane ? Colors.transparent : null,
+            title: Text(_name)),
         body: Center(child: Text(l10n.libraryNoMatches)),
       );
     }
@@ -142,7 +210,11 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
     final missing = series.missingVolumes;
     return Scaffold(
       key: ValueKey('seriesPage-${series.name}'),
+      backgroundColor: widget.inPane ? Colors.transparent : null,
       appBar: AppBar(
+        leading: _leading,
+        automaticallyImplyLeading: !widget.inPane,
+        backgroundColor: widget.inPane ? Colors.transparent : null,
         title: Text(series.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
@@ -252,7 +324,7 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       onPressed: () {
-                        pushBookPage(Navigator.of(context), next.id);
+                        _open(next);
                         openBookReader(context, ref, next);
                       },
                     ),
@@ -283,8 +355,7 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
                     return LibraryGridTile(
                       key: ValueKey('libraryBook-${book.id}'),
                       book: book,
-                      onTap: () =>
-                          pushBookPage(Navigator.of(context), book.id),
+                      onTap: () => _open(book),
                       onLongPress: () => _volumeMenu(book),
                     );
                   },
