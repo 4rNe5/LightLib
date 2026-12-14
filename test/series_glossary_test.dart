@@ -73,7 +73,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('the series in the library', () {
-    test('volumes in the order of their numbers; a title without one last', () {
+    test(
+        'volumes in the order of their numbers; the bare series name is '
+        'volume 1, another title without one last', () {
       final series = librarySeries([
         _lib('x', 'Some other book'),
         _lib('c', '物語 10 (MF文庫J)', series: '物語'),
@@ -83,8 +85,10 @@ void main() {
         _lib('d', '物語', series: '物語'),
       ]);
       expect([for (final s in series) s.name], ['物語', '別']);
+      // 物語 beside 物語 2 and 物語 10 is their volume 1 (a Japanese
+      // series' first volume often names no number); 短編集 is not.
       expect(
-          [for (final v in series.first.volumes) v.id], ['a', 'c', 'd', 's']);
+          [for (final v in series.first.volumes) v.id], ['d', 'a', 'c', 's']);
       expect(series.last.volumes.single.id, 'b');
       expect(librarySeries([_lib('x', 'Alone')]), isEmpty);
     });

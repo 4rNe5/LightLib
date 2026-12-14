@@ -474,6 +474,7 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
   /// over it otherwise ([heroTag]: its cover flies there).
   void _openBook(LibraryBook book, {Object? heroTag}) {
     if (useTwoPanes(context)) {
+      ref.read(librarySeriesPaneProvider.notifier).state = null;
       ref.read(libraryDetailProvider.notifier).state = book.id;
       return;
     }
@@ -485,6 +486,7 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
   void _continueBook(LibraryBook book) {
     final tag = LibraryBentoPanel.heroTagOf(book);
     if (useTwoPanes(context)) {
+      ref.read(librarySeriesPaneProvider.notifier).state = null;
       ref.read(libraryDetailProvider.notifier).state = book.id;
       openBookReader(context, ref, book);
       return;
@@ -684,6 +686,17 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
     );
   }
 
+  /// A series' page: in the pane beside the shelf where there is room
+  /// for both, over the shelf otherwise.
+  void _openSeries(String name) {
+    if (useTwoPanes(context)) {
+      ref.read(libraryDetailProvider.notifier).state = null;
+      ref.read(librarySeriesPaneProvider.notifier).state = name;
+      return;
+    }
+    Navigator.of(context).push(SeriesPage.route(name));
+  }
+
   /// A series as one tile: tapped, its page; long-pressed (or tapped
   /// while choosing), all its volumes chosen or let go together.
   Widget _seriesTile(LibrarySeries series, {int index = 0}) {
@@ -694,7 +707,7 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
       selected:
           _selected.isEmpty ? null : ids.every(_selected.contains),
       onTap: () => _selected.isEmpty
-          ? Navigator.of(context).push(SeriesPage.route(series.name))
+          ? _openSeries(series.name)
           : _toggleSeries(ids),
       onLongPress: () => _toggleSeries(ids),
     );
@@ -753,46 +766,78 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
   /// folded): the book that was on screen stays on screen. Folded with a
   /// book in the pane, its page comes up over the shelf (unfolding is
   /// the page's own part: it steps back into the pane).
-  void _followWidth(bool wide, String? shown) {
+  void _followWidth(bool wide, String? shown, String? series) {
     final was = _wasWide;
     _wasWide = wide;
-    if (was != true || wide || shown == null) return;
+    if (was != true || wide || (shown == null && series == null)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || useTwoPanes(context)) return;
       // (Only with the shelf itself on screen: under a reader, the
       // reader stays what "back" leaves.)
       if (ModalRoute.of(context)?.isCurrent != true) return;
-      Navigator.of(context).push(PageRouteBuilder<void>(
-        settings: RouteSettings(name: bookRouteName(shown)),
-        transitionDuration: Duration.zero,
-        pageBuilder: (_, __, ___) => BookPage(id: shown),
-      ));
+      final navigator = Navigator.of(context);
+      // The series first, its book over it: "back" goes the same way.
+      if (series != null) {
+        ref.read(librarySeriesPaneProvider.notifier).state = null;
+        navigator.push(PageRouteBuilder<void>(
+          settings: RouteSettings(name: 'series:$series'),
+          transitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => SeriesPage(name: series),
+        ));
+      }
+      if (shown != null) {
+        navigator.push(PageRouteBuilder<void>(
+          settings: RouteSettings(name: bookRouteName(shown)),
+          transitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => BookPage(id: shown),
+        ));
+      }
     });
   }
 
   /// Beside the shelf on a wide screen: the page of the book tapped
   /// there, or - with none - what is being read and the reading record.
-  Widget _buildPane(
-      BuildContext context, List<LibraryBook> data, String? shown) {
+  Widget _buildPane(BuildContext context, List<LibraryBook> data,
+      String? shown, String? series) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final reduce = AppMotion.reduced(context);
+    void closeBook() => ref.read(libraryDetailProvider.notifier).state = null;
+    void closeSeries() =>
+        ref.read(librarySeriesPaneProvider.notifier).state = null;
     final Widget content = shown != null
         ? BookDetail(
             key: ValueKey('paneBook-$shown'),
             bookId: shown,
             pane: true,
-            leading: IconButton(
-              key: const ValueKey('libraryPaneClose'),
-              tooltip: l10n.libraryBackToOverview,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () =>
-                  ref.read(libraryDetailProvider.notifier).state = null,
-            ),
-            onGone: () =>
-                ref.read(libraryDetailProvider.notifier).state = null,
+            // A volume opened from its series goes back to the series.
+            leading: series != null
+                ? IconButton(
+                    key: const ValueKey('libraryPaneBackToSeries'),
+                    tooltip: series,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    onPressed: closeBook,
+                  )
+                : IconButton(
+                    key: const ValueKey('libraryPaneClose'),
+                    tooltip: l10n.libraryBackToOverview,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: closeBook,
+                  ),
+            onGone: closeBook,
           )
-        : SingleChildScrollView(
+        : series != null
+            ? SeriesPage(
+                key: const ValueKey('paneSeries'),
+                name: series,
+                inPane: true,
+                onClose: closeSeries,
+                onRenamed: (name) =>
+                    ref.read(librarySeriesPaneProvider.notifier).state = name,
+                onOpenBook: (book) =>
+                    ref.read(libraryDetailProvider.notifier).state = book.id,
+              )
+            : SingleChildScrollView(
             key: const ValueKey('libraryOverview'),
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 20),
             child: Column(
@@ -874,7 +919,8 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
           final shown = shownId != null && data.any((b) => b.id == shownId)
               ? shownId
               : null;
-          _followWidth(wide, shown);
+          final seriesShown = ref.watch(librarySeriesPaneProvider);
+          _followWidth(wide, shown, seriesShown);
           final shelf = Stack(children: [
             RefreshIndicator(
               onRefresh: () => _refreshLibrary(),
@@ -976,7 +1022,8 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
               ),
           ]);
           final backHere = TabShown.of(context) &&
-              (_selected.isNotEmpty || (wide && shown != null));
+              (_selected.isNotEmpty ||
+                  (wide && (shown != null || seriesShown != null)));
           MyLibraryPage.handlesBack = backHere;
           return PopScope(
             // Back leaves the choosing first, then the book in the pane
@@ -986,8 +1033,11 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
               if (didPop) return;
               if (_selected.isNotEmpty) {
                 setState(_selected.clear);
-              } else {
+              } else if (shown != null) {
+                // (A volume goes back to its series, if it came from one.)
                 ref.read(libraryDetailProvider.notifier).state = null;
+              } else {
+                ref.read(librarySeriesPaneProvider.notifier).state = null;
               }
             },
             child: wide
@@ -996,7 +1046,7 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                     // screen's right edge.)
                     trailing: AppNavRail.width,
                     start: shelf,
-                    end: _buildPane(context, data, shown),
+                    end: _buildPane(context, data, shown, seriesShown),
                   )
                 : shelf,
           );
