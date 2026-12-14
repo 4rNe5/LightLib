@@ -436,5 +436,92 @@ void main() {
       expect(find.byKey(const ValueKey('libraryOverview')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    Future<void> seedSeries(WidgetTester tester) => tester.runAsync(() =>
+        MyLibraryDb.instance.setSeries(['old', 'new'], 'Volume'));
+
+    testWidgets('unfolded: a series and its volumes open in the pane',
+        (tester) async {
+      await seed(tester);
+      await seedSeries(tester);
+      tester.view.physicalSize = const Size(750, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app());
+      await settle(tester);
+      final pane = find.byKey(const ValueKey('libraryPane'));
+      const tile = ValueKey('librarySeries-Volume');
+
+      // The series: in the pane, the shelf still beside it.
+      await tester.tap(find.byKey(tile));
+      await settle(tester);
+      expect(
+          find.descendant(
+              of: pane,
+              matching: find.byKey(const ValueKey('seriesPage-Volume'))),
+          findsOneWidget);
+      expect(find.byKey(tile), findsOneWidget);
+      expect(find.byKey(const ValueKey('libraryBook-none')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // A volume of it: the pane shows the book, and goes back to the
+      // series - by its button and by "back".
+      await tester.tap(find.descendant(
+          of: pane, matching: find.byKey(const ValueKey('libraryBook-old'))));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('paneBook-old')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('libraryPaneBackToSeries')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('seriesPage-Volume')), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: pane, matching: find.byKey(const ValueKey('libraryBook-new'))));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('paneBook-new')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byKey(const ValueKey('seriesPage-Volume')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byKey(const ValueKey('libraryOverview')), findsOneWidget);
+
+      // A book of the shelf, with the series open, is no volume of it:
+      // its pane closes instead of going back to the series.
+      await tester.tap(find.byKey(tile));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('libraryBook-none')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('paneBook-none')), findsOneWidget);
+      expect(find.byKey(const ValueKey('libraryPaneClose')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a series opened folded steps into the pane when unfolded',
+        (tester) async {
+      await seed(tester);
+      await seedSeries(tester);
+      tester.view.physicalSize = const Size(1080, 4200);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app());
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('librarySeries-Volume')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('seriesPage-Volume')), findsOneWidget);
+      expect(find.byKey(const ValueKey('libraryPane')), findsNothing);
+
+      tester.view.physicalSize = const Size(750, 2400);
+      tester.view.devicePixelRatio = 1;
+      await settle(tester);
+      final pane = find.byKey(const ValueKey('libraryPane'));
+      expect(
+          find.descendant(
+              of: pane,
+              matching: find.byKey(const ValueKey('seriesPage-Volume'))),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('seriesPage-Volume')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

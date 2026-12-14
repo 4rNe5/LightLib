@@ -438,9 +438,15 @@ class _Pill extends StatelessWidget {
 
 /// The volume a title names, as the shelf writes it ("3권"); null when it
 /// names none.
-String? volumeLabel(AppLocalizations l10n, String title) {
+String? volumeLabel(AppLocalizations l10n, String title, {double? number}) {
   final v = volumeOf(title);
-  if (v.number == null) return null;
+  if (v.number == null) {
+    // The series knows its number when the title does not (volume 1).
+    if (number == null) return null;
+    return l10n.volumeNumber(number == number.roundToDouble()
+        ? '${number.round()}'
+        : '$number');
+  }
   return l10n.volumeNumber(v.display);
 }
 
@@ -563,6 +569,7 @@ class LibraryGridTile extends StatelessWidget {
     this.selected,
     this.shown = false,
     this.heroTag,
+    this.volume,
   });
 
   /// Height of the title and the line under it, at the size text is
@@ -580,6 +587,9 @@ class LibraryGridTile extends StatelessWidget {
   final LibraryBook book;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+
+  /// Its volume number where the title names none (a series' volume 1).
+  final double? volume;
 
   /// While books are being chosen: whether this one is. Null otherwise.
   final bool? selected;
@@ -681,7 +691,8 @@ class LibraryGridTile extends StatelessWidget {
                           Expanded(
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
-                              child: switch (volumeLabel(l10n, book.title)) {
+                              child: switch (volumeLabel(l10n, book.title,
+                                  number: volume)) {
                                 final v? => _Pill(
                                     key: ValueKey('volumePill-${book.id}'),
                                     child: Text(v,
@@ -808,7 +819,7 @@ class LibrarySeriesTile extends StatelessWidget {
     final done = series.finished;
     final next = series.next;
     if (next == null) return l10n.statusCompleted;
-    final label = volumeLabel(l10n, next.title);
+    final label = volumeLabel(l10n, next.title, number: series.numberOf(next));
     return label == null
         ? l10n.seriesTileCount(done, total)
         : l10n.seriesTileNext(done, total, label);

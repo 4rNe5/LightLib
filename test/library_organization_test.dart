@@ -424,6 +424,27 @@ void main() {
       expect(s.missingVolumes, [4]);
     });
 
+    test('volume 1 named by the series alone comes first, and is no gap',
+        () {
+      const name = 'こちら、終末停滞委員会。';
+      final s = librarySeries([
+        for (final n in [2, 3, 4, 5, 6]) vol('$name$n', series: name),
+        vol(name, series: name),
+      ]).single;
+      expect(s.volumes.map((b) => b.title).first, name);
+      expect(s.numberOf(s.volumes.first), 1);
+      expect(s.missingVolumes, isEmpty);
+      expect(s.next!.title, name);
+      expect(s.after(s.volumes.first)!.title, '${name}2');
+      // Outside a series the reader made, the next after it is volume 2.
+      final all = [for (final b in s.volumes) LibraryBook(book: b.book)];
+      expect(nextVolumeOf(all.firstWhere((b) => b.title == name), all)!.title,
+          '${name}2');
+      // A bare title beside a numbered volume 1 is something else.
+      expect(seriesVolumeNumber(name, ['${name}1', '${name}2']), isNull);
+      expect(seriesVolumeNumber('Other', ['${name}2']), isNull);
+    });
+
     test('all finished: no next one', () {
       final s = librarySeries([
         vol('Tale 1', status: ReadingStatus.completed),
