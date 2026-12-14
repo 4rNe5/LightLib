@@ -12,6 +12,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
+import 'package:openlib/services/translation/book_glossary.dart';
 import 'package:openlib/services/translation/paragraph_text.dart';
 import 'package:openlib/services/translation/translation_cache.dart';
 import 'package:openlib/services/translation/translation_models.dart';
@@ -179,5 +180,36 @@ void main() {
     for (final language in translationLanguages) {
       expect(TranslationCache.languages, contains(language.code));
     }
+  });
+
+  test('a name still written the old way where the text has no such word',
+      () async {
+    // 아리야 for アーリャ (now 아랴) in a paragraph whose Japanese says
+    // アリサ: no renaming reaches it, so it is made again.
+    final cache = await open();
+    cache
+      ..store(witch, '아리야는 웃었다.')
+      ..store(blue, '아랴가 왔다.')
+      ..store(other, '마리야는 오늘 날씨가 좋았다고 했다.');
+    await cache.flush();
+    var told = 0;
+    onTranslationsToRedo = (_) => told++;
+    addTearDown(() => onTranslationsToRedo = null);
+    final marked = await redoStaleSpellings(
+        bookFile: 'book.epub',
+        bookPath: book,
+        glossary: const BookGlossary(entries: [
+          GlossaryEntry(
+              source: 'アーリャ', target: '아랴', kind: GlossaryKind.person),
+          GlossaryEntry(
+              source: 'マリヤ', target: '마리야', kind: GlossaryKind.person),
+        ], complete: true),
+        directory: dir);
+    expect(marked, 1);
+    expect(told, 1);
+    final again = await open();
+    expect(again.lookup(witch), isNull);
+    expect(again.lookup(blue), '아랴가 왔다.');
+    expect(again.lookup(other), isNotNull);
   });
 }

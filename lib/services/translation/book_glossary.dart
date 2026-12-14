@@ -213,8 +213,10 @@ class BookGlossary {
   /// way in one volume of a series and another way in the next (エリフ
   /// 에리프 / 엘리프), each volume keeping its own guess; one of version
   /// 6 katakana slang or a sound as someone (ジジイ = 지지이, ウルウル =
-  /// 우루우루).
-  static const currentVersion = 7;
+  /// 우루우루). Version 8 changes no entry: it has every book's saved
+  /// translations looked at for names still written the old way
+  /// (`redoStaleSpellings`).
+  static const currentVersion = 8;
 
   /// The version this glossary was made as.
   final int version;
@@ -2112,4 +2114,46 @@ String? _vowelOf(String kana) {
     if (e.value.contains(kana)) return e.key;
   }
   return null;
+}
+
+/// Korean spellings [entry] may have been written with before its form
+/// was set right, from the way the book writes it: its furigana read as
+/// written where the form is now read with small kana (新条 しんじよう:
+/// 신지요 beside 신조), and katakana with its small ャ, ュ, ョ read large (アーリャ:
+/// 아리야). Its own form, forms of one syllable and [taken] (other
+/// entries' forms) are left out. A translation that still has one wrote
+/// the name the old way where the book's text does not have the word
+/// itself (アリサ, a pronoun), which no renaming reaches.
+Set<String> staleSpellings(GlossaryEntry entry, {Set<String> taken = const {}}) {
+  if (entry.kind != GlossaryKind.person) return const {};
+  final own = entry.target.replaceAll(' ', '');
+  final spellings = <String>{};
+  final reading = entry.reading;
+  if (reading != null && reading.isNotEmpty) {
+    // Only where the form now is one with small kana read small: a form
+    // spelled as the furigana is written (春一郎 시윤이치로, the same in
+    // every volume) may be the misreading itself, and its right form is
+    // not to be taken for an old one.
+    final variants = readingVariants(_hiragana(reading));
+    final readSmall = {
+      for (final v in variants.skip(1))
+        spellName(entry.source, v).replaceAll(' ', ''),
+    };
+    if (readSmall.contains(own)) {
+      spellings.add(spellName(entry.source, variants.first));
+    }
+  }
+  if (_katakanaOnly.hasMatch(entry.source)) {
+    const large = {'ャ': 'ヤ', 'ュ': 'ユ', 'ョ': 'ヨ'};
+    final read = entry.source.split('').map((c) => large[c] ?? c).join();
+    if (read != entry.source) spellings.add(kanaToHangul(read));
+  }
+  return {
+    for (final s in spellings)
+      if (s.replaceAll(' ', '') != own &&
+          s.replaceAll(' ', '').runes.length >= 2 &&
+          !taken.contains(s) &&
+          !taken.contains(s.replaceAll(' ', '')))
+        s,
+  };
 }
