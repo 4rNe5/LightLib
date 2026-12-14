@@ -319,7 +319,9 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
                       icon: const Icon(Icons.play_arrow_rounded),
                       label: Text(
                         l10n.seriesContinueWith(
-                            volumeLabel(l10n, next.title) ?? next.title),
+                            volumeLabel(l10n, next.title,
+                                    number: series.numberOf(next)) ??
+                                next.title),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -355,6 +357,7 @@ class _SeriesPageState extends ConsumerState<SeriesPage> {
                     return LibraryGridTile(
                       key: ValueKey('libraryBook-${book.id}'),
                       book: book,
+                      volume: series.numberOf(book),
                       onTap: () => _open(book),
                       onLongPress: () => _volumeMenu(book),
                     );

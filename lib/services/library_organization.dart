@@ -181,12 +181,18 @@ class LibrarySeries {
     return null;
   }
 
+  /// The volume number of [book] in this series: the one its title
+  /// names, or 1 for the volume whose title is the series' bare name
+  /// (こちら、終末停滞委員会。 beside …。2, …。3).
+  double? numberOf(LibraryBook book) =>
+      seriesVolumeNumber(book.title, [for (final v in volumes) v.title]);
+
   /// Whole volume numbers missing between 1 and the highest one here
   /// (volumes 1, 2 and 5: 3 and 4). Empty when titles carry no numbers.
   List<int> get missingVolumes {
     final have = <int>{
       for (final v in volumes)
-        if (volumeOf(v.title).number case final n?)
+        if (numberOf(v) case final n?)
           if (n == n.roundToDouble()) n.round(),
     };
     if (have.isEmpty) return const [];
@@ -228,6 +234,30 @@ List<ShelfItem> shelfItems(List<LibraryBook> organized) {
   ];
 }
 
+String _bareName(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// The volume number of the book called [title] among books called
+/// [titles] (its own among them or not): what the title names, else 1
+/// when the title is just the name the numbered ones share and none of
+/// them is volume 1 - the first volume of a Japanese series often
+/// carries no number (こちら、終末停滞委員会。 then …。2).
+double? seriesVolumeNumber(String title, Iterable<String> titles) {
+  final mine = volumeOf(title);
+  if (mine.number != null) return mine.number;
+  final name = _bareName(mine.series.isEmpty ? title : mine.series);
+  if (name.isEmpty) return null;
+  var shared = false;
+  for (final t in titles) {
+    if (t == title) continue;
+    final v = volumeOf(t);
+    final n = v.number;
+    if (n == null) continue;
+    if (n == 1) return null;
+    if (_bareName(v.series) == name) shared = true;
+  }
+  return shared ? 1 : null;
+}
+
 /// The series among [books], in the order their first volumes come in
 /// [books]; each one's volumes by the number in their titles (a title
 /// that names none after those that do, by title).
@@ -243,7 +273,9 @@ List<LibrarySeries> librarySeries(List<LibraryBook> books) {
           name,
           volumes
             ..sort((x, y) {
-              final a = volumeOf(x.title).number, b = volumeOf(y.title).number;
+              final titles = [for (final v in volumes) v.title];
+              final a = seriesVolumeNumber(x.title, titles),
+                  b = seriesVolumeNumber(y.title, titles);
               if (a != null && b != null && a != b) return a.compareTo(b);
               if ((a == null) != (b == null)) return a == null ? 1 : -1;
               return x.title.compareTo(y.title);
@@ -263,8 +295,9 @@ LibraryBook? nextVolumeOf(LibraryBook book, List<LibraryBook> all) {
     return null;
   }
   final mine = volumeOf(book.title);
-  final n = mine.number;
-  final name = mine.series.trim();
+  // (Volume 1 may name no number: the next is then volume 2.)
+  final n = seriesVolumeNumber(book.title, [for (final b in all) b.title]);
+  final name = _bareName(mine.series.isEmpty ? book.title : mine.series);
   if (n == null || name.isEmpty) return null;
   LibraryBook? best;
   double? bestN;
@@ -272,7 +305,7 @@ LibraryBook? nextVolumeOf(LibraryBook book, List<LibraryBook> all) {
     if (other.id == book.id) continue;
     final v = volumeOf(other.title);
     final m = v.number;
-    if (m == null || m <= n || v.series.trim() != name) continue;
+    if (m == null || m <= n || _bareName(v.series) != name) continue;
     if (bestN == null || m < bestN) {
       best = other;
       bestN = m;
