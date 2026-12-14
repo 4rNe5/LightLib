@@ -399,6 +399,14 @@ function listenForSelection(doc, index) {
             const range = sel.getRangeAt(0)
             const where = paragraphOf(range.startContainer)
             const msg = { type: 'selection', text: text.slice(0, 400), section: index }
+            // The paragraph's own text (also when its translation is
+            // shown in its place): the app's menu for it - the original,
+            // translated again, a name set right.
+            if (where) {
+                msg.n = where.n
+                msg.source = where.item.text
+                msg.translated = where.item.original != null
+            }
             if (where && where.item.original == null) {
                 const start = textOffset(where.item.el, range.startContainer, range.startOffset)
                 msg.n = where.n
@@ -566,6 +574,7 @@ function paintTranslations(section) {
                 applyBilingual(item, text, state.translationLang, layout === 'hidden')
             }
             item.shown = text
+            item.el.classList.remove('ll-waiting')
         }
     }
 }
@@ -618,6 +627,7 @@ const reader = {
             if (on) paintTranslations(section)
             else {
                 for (const item of items) {
+                    item.el.classList.remove('ll-waiting')
                     removeBilingual(item)
                     restoreOriginal(item)
                     item.shown = null
@@ -625,6 +635,15 @@ const reader = {
                 syncFurigana(section)
             }
         }
+    },
+    /** The paragraphs [ns] of [section] are being translated: they step
+     *  back until their translation is painted; the others are as they
+     *  are. (A class only: positions do not move.) */
+    setWaiting(section, ns) {
+        const items = state.sections.get(section)
+        if (!items) return
+        const waiting = new Set(state.showTranslations ? ns : [])
+        items.forEach((item, n) => item.el.classList.toggle('ll-waiting', waiting.has(n) && item.shown == null))
     },
     clearTranslations() {
         reader.showTranslations(false)
