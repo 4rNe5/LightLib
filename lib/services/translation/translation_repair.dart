@@ -139,6 +139,30 @@ Future<int> redoTranslationsWith({
   return marked;
 }
 
+/// Marks to be made again what [bookFile] has translated with entries a
+/// glossary no longer has as names ([dropped]: だって = 닷테, the names
+/// check wrote 닷테 for every だって): the paragraphs with the word whose
+/// translation has that form. A form of one syllable (って = 테) is part
+/// of too many words to tell. How many were marked.
+Future<int> redoDroppedEntries({
+  required String bookFile,
+  required String bookPath,
+  required List<GlossaryEntry> dropped,
+  Directory? directory,
+}) async {
+  var marked = 0;
+  for (final e in dropped) {
+    if (e.target.replaceAll(' ', '').runes.length < 2) continue;
+    marked += await redoTranslationsWith(
+        bookFile: bookFile,
+        bookPath: bookPath,
+        source: e.source,
+        written: e.target,
+        directory: directory);
+  }
+  return marked;
+}
+
 /// How many of [bookFile]'s saved translations wait to be made again.
 Future<int> translationsToRedo(String bookFile, {Directory? directory}) async {
   var waiting = 0;
@@ -176,6 +200,15 @@ void installTranslationRepair() {
       }
     }
     await passOnToSeries(bookFile, entry);
+  };
+  GlossaryService.onDropped = (bookFile, bookPath, dropped) {
+    redoDroppedEntries(
+            bookFile: bookFile, bookPath: bookPath, dropped: dropped)
+        .catchError((Object error) {
+      AppLogger().warning('Translations not marked to be made again',
+          tag: 'Glossary', error: error);
+      return 0;
+    });
   };
   GlossaryService.onUpgraded = (bookFile, bookPath, glossary) {
     repairTranslatedNames(

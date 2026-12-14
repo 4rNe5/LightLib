@@ -208,8 +208,9 @@ class BookGlossary {
   /// someone is, or is called, as if it were who (魔女 = 푸른마녀, the
   /// heroine's title, and every witch of the book written so; ちゃん =
   /// 찬): [upgradeGlossary] sets that right from the book, without the
-  /// model.
-  static const currentVersion = 4;
+  /// model. One of version 4 may list grammar as people (だって = 닷테,
+  /// にした = 니시타, さんの = 산노).
+  static const currentVersion = 5;
 
   /// The version this glossary was made as.
   final int version;
@@ -411,8 +412,13 @@ final _katakanaWord = RegExp(r'[ァ-ヴ][ァ-ヴー]{2,9}');
 
 /// A name written in hiragana (しずく) shows only by how it is used: it
 /// stands before an honorific, at the start of a word.
+/// It starts a word: after a mark, a bracket or a space, never right
+/// after a kanji or kana - there it is the end of the word before
+/// (驚いた, 気にした, エマちゃんは). And 様 before 子, 々, な, に, だ, で
+/// is よう (驚いた様子, 様々), no honorific.
 final _hiraganaName = RegExp(
-    r'(?<![ぁ-ゖ])([ぁ-ゖ]{2,5})(?=さん|くん|君|ちゃん|先輩|先生|様)');
+    r'(?<![ぁ-ゖァ-ヺー一-鿿々])([ぁ-ゖ]{2,5})'
+    r'(?=さん|くん|君|ちゃん|先輩|先生|様(?![子々なにだで]))');
 
 /// Hiragana before an honorific that is no one's name (たくさん, みなさん,
 /// お母さん written out).
@@ -430,6 +436,79 @@ const _notHiraganaNames = {
   'ちゃん', 'くん', 'さん', 'さま', 'たん', 'ちん', 'りん', 'せんぱい',
   'せんせい',
 };
+
+/// Grammar, never a name: conjunctions, the copula and verb endings,
+/// demonstratives, answers and interjections, adverbs. Before 君, 先輩
+/// or 様子 they looked like names (「だって君は」, 気にした様子): ten
+/// books of the owner's had だって = 닷테, にした = 니시타, いた = 이타,
+/// さんの = 산노 as people, and the names check wrote 닷테 into 173
+/// translated paragraphs.
+const _grammarWords = {
+  // Conjunctions and what opens a sentence.
+  'だって', 'でも', 'けど', 'けれど', 'けれども', 'だけど', 'だが', 'しかし',
+  'だから', 'ですから', 'なので', 'なのに', 'それでも', 'それも', 'それで',
+  'それに', 'それと', 'それとも', 'それから', 'それなら', 'それなのに',
+  'それじゃ', 'それじゃあ', 'それでは', 'それは', 'それが', 'それを', 'それより',
+  'それほど', 'それぞれ', 'それどころか', 'それだけ', 'これも', 'これで',
+  'これは', 'これが', 'これを', 'これから', 'これまで', 'これだけ', 'あれも',
+  'あれは', 'あれが', 'あれから', 'どれも', 'どれだけ', 'そして', 'そしたら',
+  'すると', 'ところが', 'ところで', 'ただ', 'ただし', 'つまり', 'または',
+  'あるいは', 'もしくは', 'さらに', 'しかも', 'じゃあ', 'じゃ', 'では', 'なら',
+  'だったら', 'でしたら', 'とはいえ', 'ちなみに', 'なぜなら', 'まあ', 'まぁ',
+  // The copula and verb endings.
+  'だった', 'でした', 'です', 'である', 'だろう', 'でしょう', 'でしょ',
+  'だろ', 'じゃない', 'ではない', 'ない', 'なかった', 'ました', 'ます',
+  'ません', 'ている', 'ていた', 'でいる', 'でいた', 'っている', 'っていた',
+  'している', 'していた', 'した', 'して', 'いた', 'いて', 'いる', 'った',
+  'って', 'にした', 'とした', 'にして', 'として', 'について', 'によって',
+  'までに', 'まった', 'かない', 'そうな', 'ような', 'みたい', 'らしい',
+  // Demonstratives, pronouns, questions.
+  'これ', 'それ', 'あれ', 'どれ', 'ここ', 'そこ', 'あそこ', 'どこ', 'こっち',
+  'そっち', 'あっち', 'どっち', 'こんな', 'そんな', 'あんな', 'どんな', 'こう',
+  'そう', 'ああ', 'どう', 'どうして', 'なぜ', 'なんで', 'なに', 'なん', 'いつ',
+  'だれ', 'みんな', 'たち',
+  // Answers, calls, interjections.
+  'はい', 'いいえ', 'いえ', 'うん', 'ううん', 'ええ', 'おい', 'おっ', 'あっ',
+  'えっ', 'ほら', 'ねえ', 'ねぇ', 'よし', 'さあ', 'さぁ', 'あの', 'えと',
+  'えっと', 'ありがとう', 'ごめん', 'すみません', 'どうぞ', 'おはよう',
+  'おやすみ', 'さようなら', 'もしもし',
+  // Adverbs.
+  'もう', 'まだ', 'また', 'すぐ', 'ずっと', 'もっと', 'きっと', 'ちょっと',
+  'とても', 'すごく', 'やっぱり', 'やっぱ', 'やはり', 'たぶん', 'たしか',
+  'ほんと', 'ほんとう', 'いつも', 'いま', 'さっき', 'あと', 'まず', 'ちゃんと',
+  'しっかり', 'なんか', 'なんて', 'こそ', 'さえ', 'だけ', 'ほど', 'くらい',
+  'ぐらい', 'ばかり', 'もちろん', 'さすが', 'とにかく', 'せっかく', 'まさか',
+  'まさに', 'かなり', 'ぜんぜん', 'ぜったい', 'いっそ', 'むしろ', 'せめて',
+  'どうせ', 'どうも', 'どうやら', 'なるほど', 'よく', 'あまり', 'あんまり',
+};
+
+/// A word ending as grammar does (気にした, 固まった, 動かない, 緊張して
+/// いる, 嬉しそうな), or that starts where no word does (って, んでいる):
+/// a piece of a sentence, whatever stands after it.
+final _grammarShape = RegExp(r'^[っんゃゅょぁぃぅぇぉゎー]|'
+    r'(?:ている|ていた|でいる|でいた|ない|なかった|ました|ます|ません|でした|'
+    r'だった|だって|した|った|いた|んだ|そうな|ような)$');
+
+/// A suffix or an honorific with a particle after it (さんの, ちゃんは,
+/// たちの): what follows a name, not one.
+final _suffixWithParticle =
+    RegExp(r'^(?:さん|くん|ちゃん|さま|たち|ども|ら)[はがのをにともへ]$');
+
+/// Whether [source], a word in kana, is grammar and not a name: in
+/// hiragana by the list and by its shape; in katakana (a character who
+/// talks so: ダッテ, ソレデモ) by the list alone, and only a word of three
+/// letters or more - two (ソウ, ハイ) may well be someone's name.
+bool _grammarWord(String source) {
+  if (_hiraganaOnly.hasMatch(source)) {
+    return _grammarWords.contains(source) ||
+        _grammarShape.hasMatch(source) ||
+        _suffixWithParticle.hasMatch(source);
+  }
+  if (_katakanaOnly.hasMatch(source) && source.runes.length >= 3) {
+    return _grammarWords.contains(_hiragana(source));
+  }
+  return false;
+}
 
 /// How one is addressed by family name, or as someone's senior.
 const _formalHonorific = 'さん|先生|先輩|様|氏';
@@ -472,7 +551,9 @@ const _commonLoanwords = {
 /// Whether [source] is a word no glossary lists: what someone is (魔女,
 /// 先生) or how someone is addressed (ちゃん), not who.
 bool _neverAName(String source) =>
-    _notNames.contains(source) || _notHiraganaNames.contains(source);
+    _notNames.contains(source) ||
+    _notHiraganaNames.contains(source) ||
+    _grammarWord(source);
 
 /// Words that stand before an honorific without being anyone's name
 /// (彼女さん, お母さん, 天使様).
@@ -563,7 +644,12 @@ List<GlossaryCandidate> glossaryCandidates(
     hiragana[w] = (hiragana[w] ?? 0) + 1;
   }
   hiragana.forEach((w, n) {
-    if (n < 3 || found.containsKey(w) || _notHiraganaNames.contains(w)) return;
+    if (n < 3 ||
+        found.containsKey(w) ||
+        _notHiraganaNames.contains(w) ||
+        _grammarWord(w)) {
+      return;
+    }
     final told = RegExp('(?<![ぁ-ゖ])${RegExp.escape(w)}(?:[はがのをにともへ、。！？!?」』…]|\$)',
             multiLine: true)
         .allMatches(text)
@@ -584,6 +670,7 @@ List<GlossaryCandidate> glossaryCandidates(
     if (n >= 5 &&
         !found.containsKey(w) &&
         !_notNames.contains(w) &&
+        !_grammarWord(w) &&
         !_commonLoanwords.contains(w)) {
       found[w] = (null, n);
       plain.add(w);
@@ -982,7 +1069,7 @@ List<SpeechPair> speechPairsFrom(Iterable<String> answers) {
 
 const bookAnalysisInstructions = """
 You are preparing the list of names for translating a Japanese light novel into Korean.
-Read this part of the book and list every proper name and every special term the story uses more than once: people (a family name, a given name, a full name and a nickname each as the text writes them), places, schools and organisations, named items, skills and spells. Do not list ordinary words, sound words or everyday loanwords.
+Read this part of the book and list every proper name and every special term the story uses more than once: people (a family name, a given name, a full name and a nickname each as the text writes them), places, schools and organisations, named items, skills and spells. Do not list ordinary words, sound words or everyday loanwords. Never list grammar, in hiragana or katakana: a conjunction, the copula or a verb ending, a particle, a pronoun, an answer or an interjection (だって, それでも, それも, だった, している, はい) is no name, even before 君, 先輩 or 様.
 For each one give:
 - src: exactly as it is written in the text.
 - reading: how it is read, in hiragana (for a word written in katakana, the katakana itself). Read a name the way the text's own furigana or the story shows; where nothing shows it, the most usual reading.
@@ -1051,8 +1138,7 @@ List<GlossaryEntry> parseBookAnalysis(
         continue;
       }
       if (!_japanese.hasMatch(src) ||
-          _notNames.contains(src) ||
-          _notHiraganaNames.contains(src) ||
+          _neverAName(src) ||
           _commonLoanwords.contains(src)) {
         continue;
       }

@@ -180,4 +180,65 @@ void main() {
     expect(model.asked, 0);
     expect(repaired, isEmpty);
   });
+
+  test('grammar a glossary of version 4 had as a name: taken out, and '
+      'what was translated with it made again', () async {
+    final dir = Directory.systemTemp.createTempSync('glossary_grammar');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final service = GlossaryService.instance..directory = () async => dir;
+    const withIt = '「だって、しずくちゃんが来ないから」';
+    const alsoIt = '「だって君は来なかった」';
+    const without = 'しずくは振り向いた。しずくの髪が揺れた。';
+    final book = File('${dir.path}/book.epub')
+      ..writeAsBytesSync(_epub([
+        for (var i = 0; i < 4; i++) ...[withIt, alsoIt, without],
+      ]));
+    File('${dir.path}/grammar.epub.json').writeAsStringSync(jsonEncode({
+      'version': 4,
+      'complete': true,
+      'entries': [
+        {'source': 'だって', 'target': '닷테', 'kind': 'person'},
+        {'source': 'って', 'target': '테', 'kind': 'person'},
+        {'source': 'しずく', 'target': '시즈쿠', 'kind': 'person'},
+      ],
+    }));
+    final cache = await TranslationCache.open(
+        bookFileName: 'grammar.epub',
+        targetLanguage: 'ko',
+        modelId: TranslationCache.sharedModelId(lightNovel: true),
+        directory: dir);
+    cache
+      ..store(withIt, '“닷테, 시즈쿠가 안 오니까.”')
+      // Translated well in spite of the entry: left alone.
+      ..store(alsoIt, '“하지만 넌 안 왔잖아.”')
+      ..store(without, '시즈쿠는 돌아보았다. 시즈쿠의 머리카락이 흔들렸다.');
+    await cache.flush();
+
+    final marked = <int>[];
+    GlossaryService.onDropped = (bookFile, bookPath, dropped) async {
+      marked.add(await redoDroppedEntries(
+          bookFile: bookFile,
+          bookPath: bookPath,
+          dropped: dropped,
+          directory: dir));
+    };
+    addTearDown(() => GlossaryService.onDropped = null);
+
+    final glossary = await service.ensure(
+        bookFile: 'grammar.epub', bookPath: book.path, translator: _NoModel());
+    for (var i = 0; i < 50 && marked.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect([for (final e in glossary.entries) e.source], ['しずく']);
+    // 테 (of って) is in too many words to tell: only 닷테 is looked for.
+    expect(marked, [1]);
+    final after = await TranslationCache.open(
+        bookFileName: 'grammar.epub',
+        targetLanguage: 'ko',
+        modelId: TranslationCache.sharedModelId(lightNovel: true),
+        directory: dir);
+    expect(after.lookup(withIt), isNull);
+    expect(after.lookup(alsoIt), '“하지만 넌 안 왔잖아.”');
+    expect(after.lookup(without), '시즈쿠는 돌아보았다. 시즈쿠의 머리카락이 흔들렸다.');
+  });
 }

@@ -147,6 +147,12 @@ class GlossaryService extends ChangeNotifier {
   static void Function(String bookFile, String bookPath, BookGlossary glossary)?
       onUpgraded;
 
+  /// Called after [upgrade] with the entries it took out as never a name
+  /// (だって = 닷테): what was translated with them is made again.
+  static void Function(
+          String bookFile, String bookPath, List<GlossaryEntry> dropped)?
+      onDropped;
+
   final Map<String, Future<BookGlossary>> _upgrading = {};
 
   /// The glossaries of the other volumes of [bookFile]'s series the
@@ -250,6 +256,18 @@ class GlossaryService extends ChangeNotifier {
     });
     await save(bookFile, glossary);
     onUpgraded?.call(bookFile, bookPath, glossary);
+    final kept = {for (final e in glossary.entries) e.source};
+    final dropped = [
+      for (final e in old.entries)
+        if (!e.edited && e.target.isNotEmpty && !kept.contains(e.source)) e,
+    ];
+    if (dropped.isNotEmpty) {
+      _logger.info('Glossary entries taken out', tag: 'Glossary', metadata: {
+        'book': bookFile,
+        'entries': [for (final e in dropped) e.source],
+      });
+      onDropped?.call(bookFile, bookPath, dropped);
+    }
     return glossary;
   }
 
