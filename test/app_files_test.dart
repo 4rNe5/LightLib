@@ -92,5 +92,31 @@ void main() {
       expect(again.lookup('一'), 'one');
       expect(again.entries['x'], 'from elsewhere');
     });
+
+    test("the account's text stands, except what was made here since",
+        () async {
+      AppFiles.instance = IdbAppFiles(newIdbFactoryMemory(), name: 'tm');
+      final dir = Directory('/web-test-mine');
+      Future<TranslationCache> open() => TranslationCache.open(
+          bookFileName: 'm.epub',
+          targetLanguage: 'ko',
+          modelId: 'shared',
+          directory: dir);
+      final cache = await open();
+      cache.store('一', '닷테는 몰라');
+      cache.store('二', 'two');
+      final k1 = TranslationCache.keyFor('一');
+      final k2 = TranslationCache.keyFor('二');
+      cache.sent({k1: '닷테는 몰라'});
+      await cache.flush();
+      cache.forget();
+
+      final again = await open();
+      expect(again.unsent, {k2});
+      // The account has 一 made again elsewhere and an older 二.
+      expect(again.take({k1: '그치만 몰라', k2: 'old two'}), 1);
+      expect(again.lookup('一'), '그치만 몰라');
+      expect(again.lookup('二'), 'two');
+    });
   });
 }

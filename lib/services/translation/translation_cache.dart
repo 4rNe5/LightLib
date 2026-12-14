@@ -24,8 +24,10 @@ import 'package:openlib/services/translation/translation_models.dart';
 /// the paragraph index, so a re-paginated book or a repeated line reuses
 /// what was already translated. Writes are batched.
 class TranslationCache {
-  TranslationCache._(this._path, this._entries, [Set<String>? redo])
-      : _redo = redo ?? {};
+  TranslationCache._(this._path, this._entries,
+      [Set<String>? redo, Set<String>? mine])
+      : _redo = redo ?? {},
+        _mine = mine ?? {};
 
   /// Where this set is kept (a file; an IndexedDB record on the web).
   final String _path;
@@ -41,6 +43,15 @@ class TranslationCache {
   final Set<String> _redo;
   bool _redoDirty = false;
   String get _redoPath => '$_path.redo';
+
+  /// Translations made here that sync has not sent yet (by [keyFor]):
+  /// only these stand against the account's own. Any other saved one
+  /// gives way to what the account has (another device made it again, or
+  /// set a name right), so a device that has not caught up never writes
+  /// its old text back over a fix. Kept beside the set (`<set>.mine`).
+  final Set<String> _mine;
+  bool _mineDirty = false;
+  String get _minePath => '$_path.mine';
 
   static final Map<String, TranslationCache> _open = {};
 
@@ -152,7 +163,15 @@ class TranslationCache {
         redo = {for (final k in jsonDecode(marks) as List) '$k'};
       }
     } catch (_) {}
-    final cache = _open[path] ??= TranslationCache._(path, entries, redo);
+    var mine = <String>{};
+    try {
+      final unsent = await _files.readString('$path.mine');
+      if (unsent != null) {
+        mine = {for (final k in jsonDecode(unsent) as List) '$k'};
+      }
+    } catch (_) {}
+    final cache =
+        _open[path] ??= TranslationCache._(path, entries, redo, mine);
     if (saved == null && entries.isNotEmpty) {
       cache._dirty = true;
       await cache.flush();
@@ -207,6 +226,7 @@ class TranslationCache {
         _open.remove(path);
         await _files.delete(path);
         await _files.delete('$path.redo');
+        await _files.delete('$path.mine');
       }
     }
   }
@@ -252,6 +272,7 @@ class TranslationCache {
     final key = keyFor(text);
     _entries[key] = translation;
     if (_redo.remove(key)) _redoDirty = true;
+    if (_mine.add(key)) _mineDirty = true;
     _dirty = true;
     _saveTimer ??= Timer(const Duration(seconds: 3), () {
       _saveTimer = null;
@@ -271,6 +292,16 @@ class TranslationCache {
           await _files.delete(_redoPath);
         } else {
           await _files.writeString(_redoPath, jsonEncode(_redo.toList()));
+        }
+      } catch (_) {}
+    }
+    if (_mineDirty) {
+      _mineDirty = false;
+      try {
+        if (_mine.isEmpty) {
+          await _files.delete(_minePath);
+        } else {
+          await _files.writeString(_minePath, jsonEncode(_mine.toList()));
         }
       } catch (_) {}
     }
@@ -300,6 +331,38 @@ class TranslationCache {
     return added;
   }
 
+  /// Takes what the account has ([other], sync): every translation in it
+  /// stands here, except one made here and not sent yet ([unsent]). A
+  /// paragraph marked to be made again stays marked. How many changed.
+  int take(Map<String, String> other) {
+    var changed = 0;
+    other.forEach((k, v) {
+      if (_mine.contains(k) && _entries.containsKey(k)) return;
+      if (_entries[k] == v) return;
+      _entries[k] = v;
+      changed++;
+    });
+    if (changed > 0) {
+      _dirty = true;
+      _saveTimer ??= Timer(const Duration(seconds: 3), () {
+        _saveTimer = null;
+        flush();
+      });
+    }
+    return changed;
+  }
+
+  /// Translations made here that the account does not have yet.
+  Set<String> get unsent => Set.unmodifiable(_mine);
+
+  /// [delta] reached the account: what of it still reads so here is no
+  /// longer this device's own.
+  void sent(Map<String, String> delta) {
+    delta.forEach((k, v) {
+      if (_entries[k] == v && _mine.remove(k)) _mineDirty = true;
+    });
+  }
+
   /// Removes every cached translation for this book.
   Future<void> clear() async {
     _open.remove(_path);
@@ -307,6 +370,9 @@ class TranslationCache {
     _redo.clear();
     _redoDirty = false;
     await _files.delete(_redoPath).catchError((_) {});
+    _mine.clear();
+    _mineDirty = false;
+    await _files.delete(_minePath).catchError((_) {});
     _dirty = false;
     _saveTimer?.cancel();
     _saveTimer = null;

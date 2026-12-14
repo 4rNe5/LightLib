@@ -339,7 +339,10 @@ class _CacheSet implements LocalTranslations {
   Map<String, String> get entries => _cache.entries;
 
   @override
-  int absorb(Map<String, String> other) => _cache.absorb(other);
+  int absorb(Map<String, String> other) => _cache.take(other);
+
+  @override
+  void sent(Map<String, String> delta) => _cache.sent(delta);
 
   @override
   Future<void> save() async {

@@ -166,14 +166,24 @@ class _Set implements LocalTranslations {
   @override
   int absorb(Map<String, String> other) {
     final set = local.sets[path] ??= {};
+    final mine = local.unsent[path] ?? const <String>{};
     var added = 0;
     other.forEach((k, v) {
-      if (!set.containsKey(k)) {
+      if (mine.contains(k) && set.containsKey(k)) return;
+      if (set[k] != v) {
         set[k] = v;
         added++;
       }
     });
     return added;
+  }
+
+  @override
+  void sent(Map<String, String> delta) {
+    final set = local.sets[path] ?? const {};
+    delta.forEach((k, v) {
+      if (set[k] == v) local.unsent[path]?.remove(k);
+    });
   }
 
   @override
@@ -185,6 +195,8 @@ class _Local implements SyncLocal {
   final positions = <String, ({String position, bool completed})>{};
   final kv = <String, String>{};
   final sets = <String, Map<String, String>>{};
+  /// Keys of a set made here and not sent yet.
+  final unsent = <String, Set<String>>{};
   final saved = <String>[];
   final glossaries = <String, String>{};
   final covers = <String, Uint8List>{};
@@ -618,25 +630,61 @@ void main() {
     test('union: each side gets what the other made, deltas only', () async {
       local.addLocal(a, 'a.epub', [1]);
       const path = '/tr/a.epub.ko.shared';
-      local.sets[path] = {'h1': 'mine', 'h2': 'both-mine'};
+      local.sets[path] = {'h1': 'mine', 'h2': 'both-mine', 'h4': 'new-here'};
+      local.unsent[path] = {'h4'};
       remote.translations['$a|ko|shared'] = {
         'h2': 'both-theirs',
-        'h3': 'theirs'
+        'h3': 'theirs',
+        'h4': 'old-there',
       };
       remote.translationTimes['$a|ko|shared'] = DateTime.utc(2026, 11, 9, 9);
 
       final report = await engine().run();
 
-      // This device keeps its own h2 and gains h3.
-      expect(
-          local.sets[path], {'h1': 'mine', 'h2': 'both-mine', 'h3': 'theirs'});
-      expect(report.translationsReceived, 1);
-      // The remote gets h1 and this device's h2 (2 entries, one request).
+      // h3 comes, h2 (sent before) gives way to the remote's; h4, made
+      // here since, stands.
+      expect(local.sets[path], {
+        'h1': 'mine',
+        'h2': 'both-theirs',
+        'h3': 'theirs',
+        'h4': 'new-here',
+      });
+      expect(report.translationsReceived, 2);
+      // The remote gets h1 and h4 (one request).
       expect(report.translationsSent, 2);
-      expect(remote.translations['$a|ko|shared'],
-          {'h1': 'mine', 'h2': 'both-mine', 'h3': 'theirs'});
+      expect(remote.translations['$a|ko|shared'], {
+        'h1': 'mine',
+        'h2': 'both-theirs',
+        'h3': 'theirs',
+        'h4': 'new-here',
+      });
+      expect(local.unsent[path], isEmpty);
       expect(local.saved, [path]);
       expect(local.kv['trinit'], '1');
+    });
+
+    test('a fix on the account is not written over by an old copy',
+        () async {
+      // Another device set a name right (닷테 → 그치만) and sent it; this
+      // one still has the old text and translates a paragraph meanwhile.
+      local.addLocal(a, 'a.epub', [1]);
+      const path = '/tr/a.epub.ko.shared';
+      local.sets[path] = {'h1': '닷테는 몰라', 'h2': 'x'};
+      await engine().run();
+      remote.translations['$a|ko|shared']!['h1'] = '그치만 몰라';
+      remote.translationTimes['$a|ko|shared'] = DateTime.utc(2030);
+      local.sets[path]!['h3'] = 'y';
+      local.unsent[path] = {'h3'};
+      local.kv['trdirty:$path'] = '1';
+      remote.calls.clear();
+
+      final report = await engine().run();
+
+      expect(local.sets[path]!['h1'], '그치만 몰라');
+      expect(remote.translations['$a|ko|shared']!['h1'], '그치만 몰라');
+      expect(report.translationsSent, 1);
+      expect(remote.calls.where((c) => c.startsWith('merge')).toList(),
+          ['merge $a|ko|shared 1']);
     });
 
     test('unchanged on both sides: not fetched again', () async {

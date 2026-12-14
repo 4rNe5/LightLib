@@ -11,9 +11,11 @@
 //   device it was saved on. One saved before sync existed (no time) goes
 //   up only where the remote has none.
 // - Translations are maps of source-text hash -> translation, merged by
-//   union, so nothing either side translated is lost (where both
-//   translated the same text, the remote keeps this device's version and
-//   this device keeps its own).
+//   union, so nothing either side translated is lost. Where both have the
+//   same text, what this device made since it last sent wins; any other
+//   of its own gives way to the remote's - a device that has not caught
+//   up with a fix (a name set right, a paragraph made again elsewhere)
+//   never writes its old text back over it.
 //
 // Order: deletions, then what is small and already here (positions,
 // translations, glossaries), then book files - each book fetched brings
@@ -323,8 +325,12 @@ class LocalBook {
 abstract class LocalTranslations {
   Map<String, String> get entries;
 
-  /// Adds [other]'s entries this side does not have; how many were new.
+  /// Takes [other]'s entries (the account's): they stand here, except
+  /// one made here and not sent yet. How many changed.
   int absorb(Map<String, String> other);
+
+  /// [delta] reached the account.
+  void sent(Map<String, String> delta);
 
   /// Writes the set without marking it changed (sync wrote it).
   Future<void> save();
@@ -1223,6 +1229,7 @@ class SyncEngine {
                   .updatedAt;
         }
         report.translationsSent += delta.length;
+        set.sent(delta);
         await set.save();
         // Only the change seen at the start is done; a newer one (the
         // reader went on translating) waits for the next run.
