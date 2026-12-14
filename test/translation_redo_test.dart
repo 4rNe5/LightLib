@@ -188,7 +188,7 @@ void main() {
     // アリサ: no renaming reaches it, so it is made again.
     final cache = await open();
     cache
-      ..store(witch, '아리야는 웃었다.')
+      ..store(witch, '꼬마 아리야들이 웃었다.')
       ..store(blue, '아랴가 왔다.')
       ..store(other, '마리야는 오늘 날씨가 좋았다고 했다.');
     await cache.flush();

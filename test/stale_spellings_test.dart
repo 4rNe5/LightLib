@@ -63,4 +63,43 @@ void main() {
             source: 'アリサ', target: '아리사', kind: GlossaryKind.person)),
         isEmpty);
   });
+
+  test('a reading kept with small kana already', () {
+    expect(
+        staleSpellings(const GlossaryEntry(
+            source: '新条',
+            target: '신조',
+            reading: 'しんじょう',
+            kind: GlossaryKind.person)),
+        {'신지요'});
+  });
+
+  test("a full name follows its family name's settled form", () {
+    // The account: 新条 = 신조 in every volume, 新条咲奈 = 신지요 사키나.
+    final old = BookGlossary(entries: const [
+      GlossaryEntry(
+          source: '新条',
+          target: '신조',
+          reading: 'しんじょう',
+          kind: GlossaryKind.person),
+      GlossaryEntry(
+          source: '新条咲奈',
+          target: '신지요 사키나',
+          reading: 'しんじょうさな',
+          kind: GlossaryKind.person,
+          family: '新条'),
+      GlossaryEntry(
+          source: '新条亜利沙',
+          target: '신조 아리사',
+          kind: GlossaryKind.person,
+          family: '新条'),
+    ], complete: true, version: 8);
+    final now = {
+      for (final e in upgradeGlossary(old, emptySurvey).entries)
+        e.source: e.target,
+    };
+    expect(now['新条咲奈'], '신조 사키나');
+    expect(now['新条亜利沙'], '신조 아리사');
+    expect(now['新条'], '신조');
+  });
 }

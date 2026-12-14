@@ -215,8 +215,10 @@ class BookGlossary {
   /// 6 katakana slang or a sound as someone (ジジイ = 지지이, ウルウル =
   /// 우루우루). Version 8 changes no entry: it has every book's saved
   /// translations looked at for names still written the old way
-  /// (`redoStaleSpellings`).
-  static const currentVersion = 8;
+  /// (`redoStaleSpellings`); version 9 a full name still starting with
+  /// its family name's old form (新条咲奈 신지요 사키나 beside 新条 신조),
+  /// and the same look again with a wider net.
+  static const currentVersion = 9;
 
   /// The version this glossary was made as.
   final int version;
@@ -1511,6 +1513,7 @@ BookGlossary inheritSeries(
       changed = true;
     }
   }
+  if (_partsAgree(entries)) changed = true;
   // How two people speak to each other carries over where this volume
   // does not say.
   final pairs = [...glossary.speech];
@@ -1902,10 +1905,41 @@ BookGlossary upgradeGlossary(BookGlossary old, BookSurvey survey) {
     entries.putIfAbsent(place.source, () => place);
   }
   _onePersonOneSpelling(entries, bySource);
+  _partsAgree(entries);
   return old.copyWith(
     entries: tidyNames(entries.values.toList()),
     version: BookGlossary.currentVersion,
   );
+}
+
+/// A longer name that starts with a listed one written the way that one
+/// was written before it was set right: 新条咲奈 = 신지요 사키나 beside
+/// 新条 = 신조 (the series settled 新条, and nothing told the full name).
+/// The longer one takes the part's form. Whether anything changed.
+bool _partsAgree(Map<String, GlossaryEntry> entries) {
+  var changed = false;
+  final parts = [
+    for (final e in entries.values)
+      if (e.kind == GlossaryKind.person && e.target.isNotEmpty) e,
+  ];
+  for (final e in entries.values.toList()) {
+    if (e.kind != GlossaryKind.person || e.edited) continue;
+    for (final part in parts) {
+      if (part.source == e.source || !e.source.startsWith(part.source)) {
+        continue;
+      }
+      final now = part.target.replaceAll(' ', '');
+      for (final old in staleSpellings(part)) {
+        final bare = old.replaceAll(' ', '');
+        if (!e.target.startsWith(bare) || e.target.startsWith(now)) continue;
+        entries[e.source] =
+            e.copyWith(target: now + e.target.substring(bare.length));
+        changed = true;
+        break;
+      }
+    }
+  }
+  return changed;
 }
 
 /// The glossary before the model has looked at it: the book's furigana
@@ -2134,7 +2168,12 @@ Set<String> staleSpellings(GlossaryEntry entry, {Set<String> taken = const {}}) 
     // spelled as the furigana is written (春一郎 시윤이치로, the same in
     // every volume) may be the misreading itself, and its right form is
     // not to be taken for an old one.
-    final variants = readingVariants(_hiragana(reading));
+    // (A reading kept with small kana already, しんじょう, is looked at
+    // as furigana write it, しんじよう.)
+    const large = {'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'っ': 'つ'};
+    final written =
+        _hiragana(reading).split('').map((c) => large[c] ?? c).join();
+    final variants = readingVariants(written);
     final readSmall = {
       for (final v in variants.skip(1))
         spellName(entry.source, v).replaceAll(' ', ''),

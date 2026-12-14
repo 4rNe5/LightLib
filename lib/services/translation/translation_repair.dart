@@ -157,6 +157,9 @@ Future<int> redoTranslationsWith({
   return marked;
 }
 
+/// After a two-syllable name: the plural, 's family (네), the copula.
+final _plainTail = RegExp(r'^(?:들|네|였|이었|지|와의|과의)');
+
 /// Marks to be made again every paragraph of [bookFile] whose saved
 /// Korean still has a name the way it was written before its form was set
 /// right ([staleSpellings]: 아리야 where the glossary says 아랴, 신지요
@@ -181,9 +184,18 @@ Future<int> redoStaleSpellings({
   if (stale.isEmpty) return 0;
   final words = RegExp('(?<![가-힣])(?:'
       '${stale.map(RegExp.escape).join('|')})([가-힣]*)');
-  bool hasStale(String text) => words
-      .allMatches(text)
-      .any((m) => translationParticles.contains(m.group(1)));
+  // What may follow: a particle, or after a form of three syllables and
+  // more anything (아리야들의, 아리야였어, 신지요네 - no word of the
+  // language starts with such a misreading); after two, a particle, the
+  // plural, a family's 네 or the copula.
+  bool hasStale(String text) => words.allMatches(text).any((m) {
+        final rest = m.group(1)!;
+        final whole = m.group(0)!;
+        final form = whole.substring(0, whole.length - rest.length);
+        return form.runes.length >= 3 ||
+            translationParticles.contains(rest) ||
+            _plainTail.hasMatch(rest);
+      });
   final bytes = await AppFiles.instance.readBytes(bookPath);
   if (bytes == null) return 0;
   final paragraphs = await runHeavy(() => epubReaderParagraphs(bytes));
