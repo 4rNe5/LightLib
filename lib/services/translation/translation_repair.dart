@@ -88,9 +88,9 @@ Future<T> inTurn<T>(String bookFile, Future<T> Function() work) {
   });
 }
 
-/// Called after saved translations were marked to be made again: the
-/// library's translator looks for work.
-void Function()? onTranslationsToRedo;
+/// Called with a book's file after its saved translations were marked to
+/// be made again: the library's translator makes them now.
+void Function(String bookFile)? onTranslationsToRedo;
 
 /// Rings when saved translations of a book ([RedoMarks.bookFile]) were
 /// marked to be made again. A reader with that book open shows them as
@@ -113,13 +113,15 @@ final redoMarks = RedoMarks();
 /// it). A wrong name in the glossary is in every paragraph translated
 /// with it: 魔女 = 푸른마녀 made 花の魔女 "꽃의 푸른마녀", and setting the
 /// entry right changed nothing that was already saved. How many were
-/// marked.
+/// marked. [now]: the library's translator makes them at once
+/// ([onTranslationsToRedo]); otherwise as the reader comes to them.
 Future<int> redoTranslationsWith({
   required String bookFile,
   required String bookPath,
   required String source,
   String? written,
   Directory? directory,
+  bool now = true,
 }) async {
   if (source.isEmpty || (written != null && written.isEmpty)) return 0;
   final bytes = await AppFiles.instance.readBytes(bookPath);
@@ -150,7 +152,7 @@ Future<int> redoTranslationsWith({
         tag: 'Glossary',
         metadata: {'book': bookFile, 'paragraphs': marked});
     redoMarks.ring(bookFile);
-    onTranslationsToRedo?.call();
+    if (now) onTranslationsToRedo?.call(bookFile);
   }
   return marked;
 }
@@ -266,7 +268,10 @@ void installTranslationRepair() {
             bookFile: bookFile,
             bookPath: await getFilePath(bookFile),
             source: entry.source,
-            written: was);
+            written: was,
+            // (The reader chose in the edit whether to have them made
+            // now: `redoWord`.)
+            now: false);
       } catch (e) {
         AppLogger().warning('Translations not marked to be made again',
             tag: 'Glossary', error: e);

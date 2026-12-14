@@ -232,7 +232,11 @@ Future<List<String>> passOnToSeries(String bookFile, GlossaryEntry entry,
           ?.target;
       if (was != null && was.isNotEmpty && was != entry.target) {
         await redoTranslationsWith(
-            bookFile: file, bookPath: path, source: entry.source, written: was);
+            bookFile: file,
+            bookPath: path,
+            source: entry.source,
+            written: was,
+            now: false);
       }
       await repairTranslatedNames(
           bookFile: file, bookPath: path, glossary: next);
