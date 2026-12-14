@@ -12,6 +12,7 @@ import 'package:openlib/services/database.dart';
 import 'package:openlib/services/home_widgets.dart';
 import 'package:openlib/services/library_organization.dart';
 import 'package:openlib/services/reading_recap.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
 
 LibraryBook _book(String id, ReadingStatus status,
         {double? fraction, DateTime? readAt}) =>
@@ -151,5 +152,38 @@ void main() {
     expect(WidgetAction.fromMap({'library': true})?.library, isTrue);
     expect(WidgetAction.fromMap(null), isNull);
     expect(WidgetAction.fromMap({'bookId': ''}), isNull);
+    // The continue widget's tap: straight into the reader.
+    expect(WidgetAction.fromMap({'bookId': 'abc', 'read': true})?.read, isTrue);
+    expect(WidgetAction.fromMap({'bookId': 'abc'})?.read, isFalse);
+    // The app icon's shortcuts.
+    expect(WidgetAction.fromMap({'shortcut': 'search'})?.shortcut,
+        WidgetAction.shortcutSearch);
+  });
+
+  testWidgets('the shelf: books being read first, then the newest; how '
+      'much is translated beside how far it was read', (tester) async {
+    final l10n = await _l10n(tester, const Locale('en'));
+    final books = [
+      _book('old', ReadingStatus.unread),
+      _book('done', ReadingStatus.completed),
+      _book('new', ReadingStatus.unread),
+      _book('r', ReadingStatus.inProgress,
+          fraction: 0.4, readAt: DateTime(2026, 12, 1)),
+    ];
+    final snap = widgetSnapshot(
+      books: books,
+      recap: null,
+      l10n: l10n,
+      localeTag: 'en',
+      covers: const {},
+      translations: {
+        books[3].book.getFileName(): const Readiness(72, 100),
+      },
+    );
+    final shelf = [for (final b in snap['shelf'] as List) (b as Map)['id']];
+    expect(shelf, ['r', 'new', 'old']);
+    final hero = snap['hero'] as Map;
+    expect(hero['progressText'], '40% · ${l10n.translationReadyPercent(72)}');
+    expect(hero['translation'], l10n.translationReadyPercent(72));
   });
 }

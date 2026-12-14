@@ -6,4 +6,9 @@
     <string name="widget_recap_description">Meilensteine, Lesesträhne und vier Wochen Lesen</string>
     <string name="widget_preview_title">Dein aktuelles Buch</string>
     <string name="widget_preview_author">Autor</string>
+    <string name="widget_shelf_name">Regal</string>
+    <string name="widget_shelf_description">Deine aktuellen und neuesten Bücher, ein Tipp öffnet sie</string>
+    <string name="shortcut_continue">Weiterlesen</string>
+    <string name="shortcut_search">Suchen</string>
+    <string name="shortcut_words">Vokabelheft</string>
 </resources>

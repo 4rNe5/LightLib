@@ -6,4 +6,9 @@
     <string name="widget_recap_description">チェックポイント、連続記録、4週間の読書</string>
     <string name="widget_preview_title">読んでいる本</string>
     <string name="widget_preview_author">著者</string>
+    <string name="widget_shelf_name">本棚</string>
+    <string name="widget_shelf_description">読んでいる本と新しい本、タップですぐ開きます</string>
+    <string name="shortcut_continue">続きを読む</string>
+    <string name="shortcut_search">検索</string>
+    <string name="shortcut_words">単語帳</string>
 </resources>

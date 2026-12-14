@@ -26,27 +26,65 @@ import 'package:openlib/services/library_organization.dart';
 import 'package:openlib/services/local_book_import.dart'
     show isLocalImagePath, localImageFilePath;
 import 'package:openlib/services/reading_recap.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/ui/components/book_card_widget.dart'
     show coverHeadersFor;
 
-/// What a widget tap asks the app to show.
+/// What a widget tap (or an app shortcut) asks the app to show.
 @immutable
 class WidgetAction {
-  const WidgetAction.openBook(String this.bookId) : library = false;
+  /// [read]: straight into the reader (its page under it), not the
+  /// book's page.
+  const WidgetAction.openBook(String this.bookId, {this.read = false})
+      : library = false,
+        shortcut = null;
   const WidgetAction.openLibrary()
       : bookId = null,
-        library = true;
+        library = true,
+        read = false,
+        shortcut = null;
+
+  /// The app icon's shortcuts: [shortcutContinue], [shortcutSearch],
+  /// [shortcutWords].
+  const WidgetAction.shortcut(String this.shortcut)
+      : bookId = null,
+        library = false,
+        read = false;
+
+  static const shortcutContinue = 'continue';
+  static const shortcutSearch = 'search';
+  static const shortcutWords = 'words';
 
   final String? bookId;
   final bool library;
+  final bool read;
+  final String? shortcut;
 
   static WidgetAction? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = raw['bookId'];
-    if (id is String && id.isNotEmpty) return WidgetAction.openBook(id);
+    if (id is String && id.isNotEmpty) {
+      return WidgetAction.openBook(id, read: raw['read'] == true);
+    }
+    final shortcut = raw['shortcut'];
+    if (shortcut is String && shortcut.isNotEmpty) {
+      return WidgetAction.shortcut(shortcut);
+    }
     if (raw['library'] == true) return const WidgetAction.openLibrary();
     return null;
   }
+}
+
+/// The shelf widget's books, six at most: those being read (read last
+/// first), then the newest added.
+List<LibraryBook> shelfBooks(List<LibraryBook> books) {
+  final reading = continueReading(books);
+  final ids = {for (final b in reading) b.id};
+  return [
+    ...reading,
+    for (final b in books.reversed)
+      if (!ids.contains(b.id) && b.status != ReadingStatus.completed) b,
+  ].take(6).toList();
 }
 
 /// Everything the widgets show, as the JSON Android reads.
@@ -57,6 +95,7 @@ Map<String, Object?> widgetSnapshot({
   required AppLocalizations l10n,
   required String localeTag,
   required Map<String, String?> covers,
+  Map<String, Readiness> translations = const {},
   DateTime? now,
 }) {
   // The book read last comes first, as in the library.
@@ -73,16 +112,27 @@ Map<String, Object?> widgetSnapshot({
         b.fraction == null ? null : (b.fraction! * 100).round().clamp(1, 99),
       ReadingStatus.unread => null,
     };
+    // How much is translated, where the translator has counted it.
+    final t = translations[b.book.getFileName()];
+    final String? translation = t == null || t.done <= 0
+        ? null
+        : t.complete
+            ? l10n.translationReadyDone
+            : l10n.translationReadyPercent(t.percent);
+    final read = percent == null
+        ? null
+        : b.status == ReadingStatus.completed
+            ? l10n.statusCompleted
+            : '$percent%';
     return {
       'id': b.id,
       'title': b.title,
       'author': b.author,
       'cover': covers[b.id],
       if (percent != null) 'percent': percent,
-      if (percent != null)
-        'progressText': b.status == ReadingStatus.completed
-            ? l10n.statusCompleted
-            : '$percent%',
+      if (read != null)
+        'progressText': translation == null ? read : '$read · $translation',
+      if (translation != null) 'translation': translation,
     };
   }
 
@@ -97,12 +147,15 @@ Map<String, Object?> widgetSnapshot({
     'finished': finished,
     'hero': book(featured.isEmpty ? null : featured.first),
     'next': book(featured.length > 1 ? featured[1] : null),
+    // The shelf widget: the books being read, then the newest.
+    'shelf': [for (final b in shelfBooks(books)) book(b)],
     'labels': {
       'hero': continuing ? l10n.libraryContinueReading : l10n.libraryRecentlyAdded,
       'empty': l10n.widgetEmptyLibrary,
       'nextUp': l10n.widgetNextUp,
       'count': l10n.libraryFinishedCount(finished),
       'books': l10n.libraryAllBooks,
+      'shelf': l10n.widgetShelfTitle,
     },
     'recap': r == null || m == null
         ? null
@@ -183,6 +236,12 @@ class HomeWidgets {
           l10n: l10n,
           localeTag: localeTag,
           covers: covers,
+          translations: {
+            for (final b in books)
+              if (TranslationReadiness.instance.of(b.book.getFileName())
+                  case final r?)
+                b.book.getFileName(): r,
+          },
         );
         final key = jsonEncode({...snapshot, 'updatedAt': 0});
         if (key == _lastJson) return;
@@ -196,7 +255,10 @@ class HomeWidgets {
 
   List<LibraryBook> _shownBooks(List<LibraryBook> books) {
     final reading = continueReading(books);
-    return (reading.isNotEmpty ? reading : books).take(2).toList();
+    return {
+      ...(reading.isNotEmpty ? reading : books).take(2),
+      ...shelfBooks(books),
+    }.toList();
   }
 
   /// A local file of [book]'s cover: the full-quality one read from the

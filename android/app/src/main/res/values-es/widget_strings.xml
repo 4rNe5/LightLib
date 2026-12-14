@@ -6,4 +6,9 @@
     <string name="widget_recap_description">Hitos, tu racha y cuatro semanas de lectura</string>
     <string name="widget_preview_title">El libro que estás leyendo</string>
     <string name="widget_preview_author">Autor</string>
+    <string name="widget_shelf_name">Estantería</string>
+    <string name="widget_shelf_description">Lo que lees y lo más nuevo, un toque lo abre</string>
+    <string name="shortcut_continue">Seguir leyendo</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_words">Vocabulario</string>
 </resources>
