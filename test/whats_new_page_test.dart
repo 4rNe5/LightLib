@@ -45,10 +45,18 @@ void main() {
     final l10n = AppLocalizations.of(
         tester.element(find.byType(WhatsNewPage)));
 
-    // No markdown rendered, but every built-in note is visible.
-    expect(find.byType(Markdown), findsNothing);
-    expect(find.text(l10n.whatsNewFeatureSpeed), findsOneWidget);
-    expect(find.text(l10n.whatsNewFeatureCovers), findsOneWidget);
+    // No markdown rendered, but the built-in highlights are visible.
+    expect(find.byType(MarkdownBody), findsNothing);
+    expect(find.text(l10n.whatsNewHighlights), findsOneWidget);
+    expect(find.text(l10n.whatsNew3Library), findsOneWidget);
+    expect(find.text(l10n.whatsNew3Readiness), findsOneWidget);
+  });
+
+  test('the 3.0 highlights lead an upgrade from before 3 only', () {
+    expect(showsMajorHighlights('2.0.2+70', '3.0.0+71'), isTrue);
+    expect(showsMajorHighlights('', '3.0.0'), isTrue);
+    expect(showsMajorHighlights('3.0.0+71', '3.0.1+72'), isFalse);
+    expect(showsMajorHighlights('1.7.2', '2.0.0'), isFalse);
   });
 
   testWidgets('the sources tab offers the instance update', (tester) async {
