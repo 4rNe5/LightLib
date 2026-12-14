@@ -543,7 +543,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get welcomeSubtitle =>
-      'Votre porte d\'entrée personnelle vers un monde de connaissances. Préparons tout.';
+      'Japanese light novels as they were written, with a translation beside them. A few choices first.';
 
   @override
   String get whereToStoreBooks => 'Où devons-nous stocker vos livres ?';
@@ -2937,4 +2937,236 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get batchApiError =>
       'Impossible de joindre l\'API Batch. Nouvel essai en cours.';
+
+  @override
+  String get translationReadyDone => 'Translated';
+
+  @override
+  String translationReadyPercent(int percent) {
+    return '$percent% translated';
+  }
+
+  @override
+  String seriesTileCount(int done, int total) {
+    return '$done/$total read';
+  }
+
+  @override
+  String seriesTileNext(int done, int total, String volume) {
+    return '$done/$total · next $volume';
+  }
+
+  @override
+  String seriesTranslationSummary(int done, int total, int going) {
+    return 'Translated: $done of $total volumes, $going under way';
+  }
+
+  @override
+  String seriesMissing(String volumes) {
+    return 'Not in the library: vol. $volumes';
+  }
+
+  @override
+  String seriesContinueWith(String volume) {
+    return 'Read $volume';
+  }
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String recapStreakDays(int count) {
+    return '$count-day streak';
+  }
+
+  @override
+  String get libraryEmptyFind => 'Find books';
+
+  @override
+  String get libraryEmptyAccount => 'Bring my library from the account';
+
+  @override
+  String translationTranslatingAhead(int count, int ahead) {
+    return 'Translating · $count left · next $ahead paragraphs ready';
+  }
+
+  @override
+  String get paragraphMenu => 'Paragraph';
+
+  @override
+  String get paragraphOriginal => 'Original';
+
+  @override
+  String get paragraphTranslation => 'Translation';
+
+  @override
+  String get paragraphRetranslate => 'Translate again';
+
+  @override
+  String get paragraphFixName => 'Fix a name in the glossary';
+
+  @override
+  String get paragraphCopyOriginal => 'Copy original';
+
+  @override
+  String get paragraphRetranslating =>
+      'This paragraph is being translated again';
+
+  @override
+  String get readerOtherDeviceTitle => 'Read further on another device';
+
+  @override
+  String readerOtherDeviceBody(int percent) {
+    return 'This book was read to $percent% on another device. Go there?';
+  }
+
+  @override
+  String get readerOtherDeviceStay => 'Stay here';
+
+  @override
+  String readerOtherDeviceGo(int percent) {
+    return 'Go to $percent%';
+  }
+
+  @override
+  String get readerNextVolume => 'Next volume';
+
+  @override
+  String get readerNextVolumeRead => 'Read';
+
+  @override
+  String get widgetShelfTitle => 'Shelf';
+
+  @override
+  String get estimateNothingLeft => 'Everything is translated already';
+
+  @override
+  String estimateDevice(int paragraphs) {
+    return '$paragraphs paragraphs left · on this phone';
+  }
+
+  @override
+  String estimateCloud(int paragraphs, int requests) {
+    return '$paragraphs paragraphs left · about $requests requests';
+  }
+
+  @override
+  String estimateGeminiFree(int paragraphs, int requests, int days) {
+    return '$paragraphs paragraphs left · about $requests requests · $days day(s) of the free quota';
+  }
+
+  @override
+  String estimateClaude(int paragraphs, int requests, String cost) {
+    return '$paragraphs paragraphs left · about $requests requests · about $cost';
+  }
+
+  @override
+  String seriesMissingNext(int count, String volume) {
+    return '$count not in the library · open $volume';
+  }
+
+  @override
+  String get liveDownloadsTitle => 'Downloading books';
+
+  @override
+  String liveDownloadsText(int done, int total, int percent) {
+    return '$done/$total books · $percent%';
+  }
+
+  @override
+  String get liveDownloadsChannel => 'Download progress';
+
+  @override
+  String get liveBatchTitle => 'Claude batch translation';
+
+  @override
+  String liveBatchText(int done, int books, int percent) {
+    return '$done/$books books done · $percent%';
+  }
+
+  @override
+  String get liveBatchChannel => 'Batch translation progress';
+
+  @override
+  String get onboardingFeatureTranslate =>
+      'Whole books translated ahead - on the phone, with Gemini or with Claude';
+
+  @override
+  String get onboardingFeatureSync =>
+      'Your library, places and translations on every device and the web';
+
+  @override
+  String get onboardingFeatureSeries =>
+      'Series kept together, read on into the next volume';
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingSkip => 'Later';
+
+  @override
+  String get onboardingAccountTitle => 'Your account';
+
+  @override
+  String get onboardingAccountBody =>
+      'Signed in, this phone takes the library, places, translations and API keys your other devices have. You can also do it later in Settings → Sync.';
+
+  @override
+  String get onboardingEngineTitle => 'What translates?';
+
+  @override
+  String get onboardingEngineBody =>
+      'You can change it any time in Settings → Translation. Signed in, a key you set elsewhere may already be here.';
+
+  @override
+  String get onboardingEngineDeviceNote =>
+      'Translating on the phone needs its model first (a few GB).';
+
+  @override
+  String get onboardingEngineDeviceGet => 'Get the model';
+
+  @override
+  String get onboardingNotifyTitle => 'Notifications and updates';
+
+  @override
+  String get onboardingNotifyBody =>
+      'Downloads, sync and whole-book translations, while they run and when they end.';
+
+  @override
+  String get whatsNewHighlights => 'Highlights';
+
+  @override
+  String get whatsNewReleaseNotes => 'Release notes';
+
+  @override
+  String get whatsNew3Library =>
+      'Library: a series is one tile - its page has where you are, the volumes you lack and how far it is translated.';
+
+  @override
+  String get whatsNew3Readiness =>
+      'Translation: each book shows how much is translated, the book you read next goes first, and the card says what is left and what it costs.';
+
+  @override
+  String get whatsNew3Engines =>
+      'Claude whole books in batches at half the price; names kept one way across a series.';
+
+  @override
+  String get whatsNew3Reader =>
+      'Reading: the next volume from the last page, a menu per paragraph (translate again, fix a name, copy), and a question when another device read further.';
+
+  @override
+  String get whatsNew3Widgets =>
+      'Widgets: a shelf of the books you are reading; a tap opens the book itself. Hold the app icon for shortcuts.';
+
+  @override
+  String get whatsNew3Live =>
+      'Live Updates (Android 16): downloads and batch translations on the lock screen and status bar.';
+
+  @override
+  String get whatsNew3Layout =>
+      'Tabs keep their place, grids step around the fold, settings in a new order, and the genre lists of the home page work again.';
+
+  @override
+  String get onboardingThemeSystem => 'System';
 }

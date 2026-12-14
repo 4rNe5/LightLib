@@ -1,5 +1,7 @@
 // A one-line label that slowly scrolls when its text does not fit, like
-// the title bars in webtoon and music apps.
+// the title bars in webtoon and music apps - a few times, then it rests
+// at its start with an ellipsis. It once looped for ever: a shelf of
+// Japanese titles (none fits a tile) drew every frame while it was open.
 
 // Flutter imports:
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ class MarqueeText extends StatefulWidget {
     this.gap = 32,
     this.velocity = 30,
     this.pause = const Duration(milliseconds: 1800),
+    this.loops = 2,
   });
 
   final String text;
@@ -25,6 +28,10 @@ class MarqueeText extends StatefulWidget {
 
   /// Rest at the start of every loop, so the title can be read.
   final Duration pause;
+
+  /// How many times it scrolls by before it rests for good (a tap on
+  /// the text, or new text, runs it again).
+  final int loops;
 
   @override
   State<MarqueeText> createState() => _MarqueeTextState();
@@ -41,16 +48,38 @@ class _MarqueeTextState extends State<MarqueeText>
     super.dispose();
   }
 
+  /// Loops still to go for the text shown; 0: resting.
+  int _left = 0;
+  String? _ran;
+
   void _run(Duration period) {
-    if (_period == period && _controller.isAnimating) return;
+    if (_ran == widget.text && _period == period) return;
     _period = period;
-    _controller.repeat(period: period);
+    _ran = widget.text;
+    _left = widget.loops;
+    _loop();
+  }
+
+  void _loop() {
+    if (!mounted || _left <= 0 || _period == null) return;
+    _left--;
+    _controller.duration = _period;
+    _controller.forward(from: 0).whenComplete(() {
+      if (!mounted) return;
+      if (_left > 0) {
+        _loop();
+      } else {
+        _controller.value = 0;
+        setState(() {});
+      }
+    });
   }
 
   void _stop() {
     if (_controller.isAnimating) _controller.stop();
     _controller.value = 0;
     _period = null;
+    _left = 0;
   }
 
   @override
@@ -69,7 +98,27 @@ class _MarqueeTextState extends State<MarqueeText>
       painter.dispose();
 
       final fits = width <= constraints.maxWidth;
-      if (fits || still || !constraints.hasBoundedWidth) {
+      final resting = _ran == widget.text &&
+          _left == 0 &&
+          !_controller.isAnimating &&
+          _period != null;
+      if (fits || still || !constraints.hasBoundedWidth || resting) {
+        if (resting && !fits && !still) {
+          // Done scrolling: an ellipsis, and a tap runs it once more.
+          return GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () {
+              _left = 1;
+              _loop();
+              setState(() {});
+            },
+            child: Text(widget.text,
+                style: style,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis),
+          );
+        }
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _stop();
         });

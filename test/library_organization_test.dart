@@ -18,6 +18,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 // Project imports:
 import 'package:openlib/services/database.dart';
 import 'package:openlib/services/library_organization.dart';
+import 'package:openlib/services/translation/book_translation_service.dart'
+    show readingOrder;
 import 'package:openlib/state/state.dart';
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -393,5 +395,91 @@ void main() {
       expect(
           container.read(organizedLibraryProvider).map((b) => b.id), ['z-first']);
     });
+  });
+
+  group('a series as one thing on the shelf', () {
+    LibraryBook vol(String title,
+            {String series = 'Tale',
+            ReadingStatus status = ReadingStatus.unread}) =>
+        LibraryBook(
+          book: book(title, title),
+          status: status,
+          series: series,
+        );
+
+    test('the next volume: after the last one finished', () {
+      final s = librarySeries([
+        vol('Tale 3'),
+        vol('Tale 1', status: ReadingStatus.completed),
+        vol('Tale 2', status: ReadingStatus.completed),
+        vol('Tale 5'),
+      ]).single;
+      expect(s.volumes.map((b) => b.title),
+          ['Tale 1', 'Tale 2', 'Tale 3', 'Tale 5']);
+      expect(s.finished, 2);
+      expect(s.next!.title, 'Tale 3');
+      expect(s.after(s.volumes[1])!.title, 'Tale 3');
+      expect(s.after(s.volumes.last), isNull);
+      // Volume 4 is not here.
+      expect(s.missingVolumes, [4]);
+    });
+
+    test('all finished: no next one', () {
+      final s = librarySeries([
+        vol('Tale 1', status: ReadingStatus.completed),
+        vol('Tale 2', status: ReadingStatus.completed),
+      ]).single;
+      expect(s.next, isNull);
+      expect(s.missingVolumes, isEmpty);
+    });
+
+    test('the shelf: a series once, where its first volume comes', () {
+      final items = shelfItems([
+        LibraryBook(book: book('a', 'Alone')),
+        vol('Tale 2'),
+        LibraryBook(book: book('b', 'Other')),
+        vol('Tale 1'),
+      ]);
+      expect(
+          items.map((i) => i.series?.name ?? i.book!.title),
+          ['Alone', 'Tale', 'Other']);
+      expect(items[1].series!.volumes.length, 2);
+    });
+  });
+
+  test('the next volume: by the series, or by the titles', () {
+    LibraryBook b(String id, String title, {String? series}) =>
+        LibraryBook(book: book(id, title), series: series);
+    final all = [
+      b('1', 'Tale 1'),
+      b('3', 'Tale 3'),
+      b('2', 'Tale 2'),
+      b('x', 'Other 2'),
+      b('s1', 'Mine 1', series: 'Mine'),
+      b('s2', 'Mine 2', series: 'Mine'),
+    ];
+    expect(nextVolumeOf(all[0], all)!.id, '2');
+    expect(nextVolumeOf(all[2], all)!.id, '3');
+    expect(nextVolumeOf(all[1], all), isNull);
+    expect(nextVolumeOf(all[4], all)!.id, 's2');
+    expect(nextVolumeOf(all[5], all), isNull);
+  });
+
+  test('the translator goes in reading order', () {
+    LibraryBook b(String id, String title,
+            {ReadingStatus status = ReadingStatus.unread, DateTime? at}) =>
+        LibraryBook(book: book(id, title), status: status, readAt: at);
+    final order = readingOrder([
+      b('a1', 'Alpha 1', status: ReadingStatus.completed),
+      b('a2', 'Alpha 2',
+          status: ReadingStatus.inProgress, at: DateTime(2026, 12, 1)),
+      b('a3', 'Alpha 3'),
+      b('z', 'Zulu',
+          status: ReadingStatus.inProgress, at: DateTime(2026, 12, 5)),
+      b('n', 'Newest'),
+    ]);
+    // The book read last, the other being read and its next volume, the
+    // unread newest first, the finished last.
+    expect(order.map((x) => x.id), ['z', 'a2', 'a3', 'n', 'a1']);
   });
 }

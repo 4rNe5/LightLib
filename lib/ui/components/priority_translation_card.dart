@@ -5,6 +5,7 @@
 import 'dart:io';
 
 // Flutter imports:
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 // Package imports:
@@ -19,6 +20,11 @@ import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/translation/translated_epub.dart';
 import 'package:openlib/services/translation/translation_cache.dart';
 import 'package:openlib/services/translation/translation_engine.dart';
+import 'package:openlib/services/translation/translation_estimate.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
+import 'package:openlib/services/translation/claude/claude_settings.dart';
+import 'package:openlib/services/translation/gemini/gemini_settings.dart';
+import 'package:openlib/services/files.dart' show getFilePath;
 import 'package:openlib/ui/components/batch_translation_card.dart';
 import 'package:openlib/ui/components/snack_bar_widget.dart';
 
@@ -236,6 +242,7 @@ class PriorityTranslationCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(l10n.priorityTranslateHint, style: small),
+              _Estimate(fileName: fileName, style: small),
             ],
           );
         }
@@ -312,6 +319,75 @@ Future<bool?> chooseBatchTranslation(BuildContext context) {
 
 /// Makes the translated copy and opens the share sheet with it (save to
 /// files, send, open in another reading app).
+/// What the rest of the book will take, before it is started: paragraphs
+/// left, requests, Claude's cost, the days of Gemini's free requests.
+class _Estimate extends StatefulWidget {
+  const _Estimate({required this.fileName, required this.style});
+
+  final String fileName;
+  final TextStyle style;
+
+  @override
+  State<_Estimate> createState() => _EstimateState();
+}
+
+class _EstimateState extends State<_Estimate> {
+  TranslationEstimate? _estimate;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      await Future.wait([
+        ClaudeSettings.instance.load(),
+        GeminiSettings.instance.load(),
+      ]);
+      final readiness = TranslationReadiness.instance;
+      await readiness.load();
+      if (readiness.of(widget.fileName) == null && !kIsWeb) {
+        final path = await getFilePath(widget.fileName);
+        await readiness
+            .countMissing({widget.fileName: path}, epubParagraphTexts);
+      }
+      if (!mounted) return;
+      setState(() =>
+          _estimate = estimateFor(readiness.of(widget.fileName)));
+    } catch (_) {
+      // Nothing to go by: no line.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = _estimate;
+    if (e == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final String text;
+    if (e.paragraphs == 0) {
+      text = l10n.estimateNothingLeft;
+    } else {
+      text = switch (e.engine) {
+        EstimateEngine.device => l10n.estimateDevice(e.paragraphs),
+        EstimateEngine.gemini => e.days == null
+            ? l10n.estimateCloud(e.paragraphs, e.requests)
+            : l10n.estimateGeminiFree(e.paragraphs, e.requests, e.days!),
+        EstimateEngine.claude => l10n.estimateClaude(e.paragraphs, e.requests,
+            '\$${e.usd!.toStringAsFixed(e.usd! < 1 ? 2 : 1)}'),
+      };
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(text,
+          key: const ValueKey('priorityTranslateEstimate'),
+          style: widget.style.copyWith(fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
 class _ExportButton extends StatefulWidget {
   const _ExportButton({required this.fileName, required this.title});
   final String fileName;
