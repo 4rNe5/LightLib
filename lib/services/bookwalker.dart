@@ -145,13 +145,16 @@ List<BookWalkerBook> parseBookWalkerRanking(String html) {
 
 /// The books (series, mostly) of a search results page.
 ///
-/// The store serves two layouts, by device or region: the phone one
-/// (`h2.o-tile-ttl` tiles) and the computer one (`.m-book-item` items).
+/// The store has served three layouts: the phone one (`h2.o-tile-ttl`
+/// tiles), the computer one (`.m-book-item` items) and, since December
+/// 2026, cards (`h3.t-o-heading-book-title`, the cover lazily loaded from
+/// `data-lazy-src`). The genre pages read nothing while only the first
+/// two were known.
 List<BookWalkerBook> parseBookWalkerSearch(String html) {
   final document = parse(html);
   final books = <BookWalkerBook>[];
-  for (final heading
-      in document.querySelectorAll('h2.o-tile-ttl, p.m-book-item__title')) {
+  for (final heading in document.querySelectorAll(
+      'h2.o-tile-ttl, p.m-book-item__title, .t-o-heading-book-title')) {
     final link = heading.querySelector('a');
     final title = link?.text.trim() ?? '';
     if (title.isEmpty) continue;
@@ -160,8 +163,12 @@ List<BookWalkerBook> parseBookWalkerSearch(String html) {
     String? cover;
     for (var i = 0; i < 4 && tile != null && cover == null; i++) {
       final img = tile.querySelector('img[data-original]') ??
-          tile.querySelector('img[src*="bookwalker.jp/thumbnail"]');
-      cover = img?.attributes['data-original'] ?? img?.attributes['src'];
+          tile.querySelector('img[data-lazy-src]') ??
+          tile.querySelector('img[src*="bookwalker.jp/thumbnail"]') ??
+          tile.querySelector('img.t-o-thumbnail__img');
+      cover = img?.attributes['data-original'] ??
+          img?.attributes['data-lazy-src'] ??
+          img?.attributes['src'];
       tile = tile.parent;
     }
     if (cover == null || cover.isEmpty) continue;
@@ -171,13 +178,20 @@ List<BookWalkerBook> parseBookWalkerSearch(String html) {
       title: title,
       cover: cover,
       url: link?.attributes['href'],
-      author: heading.parent
-          ?.querySelector('.o-tile-book-author, .m-book-item__author')
-          ?.text
-          .trim(),
+      author: _authorOf(heading.parent
+          ?.querySelector('.o-tile-book-author, .m-book-item__author, '
+              '.t-c-tile-card__info.--author')
+          ?.text),
     ));
   }
   return books;
+}
+
+/// An author line as the cards write it ("著：大森藤ノ 他"): the name.
+String? _authorOf(String? line) {
+  final t = line?.trim();
+  if (t == null || t.isEmpty) return null;
+  return t.replaceFirst(RegExp(r'^(著|作|原作|イラスト)[：:]\s*'), '');
 }
 
 final _bonus = RegExp(r'購入特典|ショートストーリー|特典SS');
@@ -202,7 +216,8 @@ class BookWalker {
   /// The page has its books: tiles in either layout, or a ranking's
   /// structured data.
   static const _contentReady =
-      "document.querySelector('h2.o-tile-ttl, p.m-book-item__title') || "
+      "document.querySelector('h2.o-tile-ttl, p.m-book-item__title, "
+      ".t-o-heading-book-title') || "
       "/\"@type\":\\s*\"Product\"/.test("
       "document.documentElement.innerHTML)";
 
