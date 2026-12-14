@@ -4,6 +4,7 @@
 // rule new translations get ([enforceGlossary]), no model asked.
 
 // Dart imports:
+import 'dart:async';
 import 'dart:io';
 
 // Flutter imports:
@@ -70,6 +71,21 @@ Future<int> repairTranslatedNames({
     changed += fixed.length;
   }
   return changed;
+}
+
+final Map<String, Future<void>> _turns = {};
+
+/// [work] on [bookFile]'s saved translations after what was asked of
+/// them before: a repair, a rename and marks each open the set, change
+/// it and write it, and two at once would write over each other.
+Future<T> inTurn<T>(String bookFile, Future<T> Function() work) {
+  final before = _turns[bookFile] ?? Future<void>.value();
+  final done = Completer<void>();
+  _turns[bookFile] = done.future;
+  return before.then((_) => work()).whenComplete(() {
+    done.complete();
+    if (identical(_turns[bookFile], done.future)) _turns.remove(bookFile);
+  });
 }
 
 /// Called after saved translations were marked to be made again: the
@@ -163,6 +179,63 @@ Future<int> redoDroppedEntries({
   return marked;
 }
 
+/// Writes [renames] (a word the glossary now writes another way) into
+/// what [bookFile] has translated: in each paragraph with the word, its
+/// old Korean as a whole word becomes the new one, particles fitted
+/// (`renameInTranslation`) - no engine asked. How many paragraphs
+/// changed.
+Future<int> renameTranslatedNames({
+  required String bookFile,
+  required String bookPath,
+  required List<GlossaryRename> renames,
+  Directory? directory,
+}) async {
+  final todo = [
+    for (final r in renames)
+      if (r.source.isNotEmpty && r.from.isNotEmpty && r.to.isNotEmpty) r,
+  ];
+  if (todo.isEmpty) return 0;
+  final bytes = await AppFiles.instance.readBytes(bookPath);
+  if (bytes == null) return 0;
+  final paragraphs = await runHeavy(() => epubReaderParagraphs(bytes));
+  if (paragraphs == null || paragraphs.isEmpty) return 0;
+  var changed = 0;
+  for (final lightNovel in const [true, false]) {
+    final cache = await TranslationCache.open(
+      bookFileName: bookFile,
+      targetLanguage: _korean,
+      modelId: TranslationCache.sharedModelId(lightNovel: lightNovel),
+      directory: directory,
+    );
+    if (cache.length == 0) continue;
+    final fixed = <String, String>{};
+    for (final p in paragraphs.toSet()) {
+      final old = cache.lookup(p);
+      if (old == null || old.isEmpty) continue;
+      var text = old;
+      for (final r in todo) {
+        if (p.contains(r.source)) {
+          text = renameInTranslation(text, r.from, r.to);
+        }
+      }
+      if (text != old) fixed[p] = text;
+    }
+    fixed.forEach(cache.store);
+    if (fixed.isNotEmpty) await cache.flush();
+    changed += fixed.length;
+  }
+  if (changed > 0) {
+    AppLogger().info('Names written anew in translations',
+        tag: 'Glossary',
+        metadata: {
+          'book': bookFile,
+          'paragraphs': changed,
+          'names': [for (final r in todo) r.source],
+        });
+  }
+  return changed;
+}
+
 /// How many of [bookFile]'s saved translations wait to be made again.
 Future<int> translationsToRedo(String bookFile, {Directory? directory}) async {
   var waiting = 0;
@@ -202,17 +275,37 @@ void installTranslationRepair() {
     await passOnToSeries(bookFile, entry);
   };
   GlossaryService.onDropped = (bookFile, bookPath, dropped) {
-    redoDroppedEntries(
-            bookFile: bookFile, bookPath: bookPath, dropped: dropped)
+    inTurn(
+            bookFile,
+            () => redoDroppedEntries(
+                bookFile: bookFile, bookPath: bookPath, dropped: dropped))
         .catchError((Object error) {
       AppLogger().warning('Translations not marked to be made again',
           tag: 'Glossary', error: error);
       return 0;
     });
   };
+  GlossaryService.onRenamed = (bookFile, bookPath, renames) {
+    inTurn(
+            bookFile,
+            () => renameTranslatedNames(
+                bookFile: bookFile, bookPath: bookPath, renames: renames))
+        .catchError((Object error) {
+      AppLogger().warning('Translations not set right',
+          tag: 'Glossary', error: error);
+      return 0;
+    });
+  };
+  GlossaryService.onSeriesChanged = (bookFile) async {
+    final others = await seriesFiles(bookFile);
+    if (others.isEmpty) return;
+    await shareWithinSeries(await inVolumeOrder([bookFile, ...others]));
+  };
   GlossaryService.onUpgraded = (bookFile, bookPath, glossary) {
-    repairTranslatedNames(
-            bookFile: bookFile, bookPath: bookPath, glossary: glossary)
+    inTurn(
+            bookFile,
+            () => repairTranslatedNames(
+                bookFile: bookFile, bookPath: bookPath, glossary: glossary))
         .then((changed) {
       if (changed > 0) {
         AppLogger().info('Names set right in translations',

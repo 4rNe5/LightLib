@@ -66,34 +66,74 @@ Future<List<String>> seriesFiles(String bookFile) async {
   });
 }
 
-/// The glossaries the library has for the other volumes of [bookFile]'s
-/// series (none when the reader keeps each volume's to itself).
-Future<List<BookGlossary>> seriesGlossaries(String bookFile) async {
-  if (!await seriesGlossaryShared()) return const [];
-  final out = <BookGlossary>[];
-  for (final file in await seriesFiles(bookFile)) {
-    final glossary = await GlossaryService.instance.load(file);
-    if (glossary.complete && !glossary.isEmpty) out.add(glossary);
+/// [files] in the order of their volumes, by the number in their titles
+/// (a book without one after those with one); files the library does not
+/// know keep their place at the end.
+Future<List<String>> inVolumeOrder(List<String> files) async {
+  final titles = <String, String>{};
+  try {
+    for (final b in await MyLibraryDb.instance.getAll()) {
+      titles[b.getFileName()] = b.title;
+    }
+  } catch (_) {
+    return files;
   }
-  return out;
+  return volumeOrder(files, titles);
 }
 
-/// [glossary] agreeing with [others] of its series on the names it has
-/// itself (no name is added): what another volume knew better - the
-/// reader set it, or that book gave its reading - is written here too.
+/// [files] in the order of their volumes by [titles] (file name → title).
+List<String> volumeOrder(List<String> files, Map<String, String> titles) {
+  double numberOf(String file) {
+    final title = titles[file];
+    return title == null
+        ? double.infinity
+        : volumeOf(title).number ?? double.maxFinite;
+  }
+
+  final order = [for (var i = 0; i < files.length; i++) i]..sort((a, b) {
+      final by = numberOf(files[a]).compareTo(numberOf(files[b]));
+      return by != 0 ? by : a.compareTo(b);
+    });
+  return [for (final i in order) files[i]];
+}
+
+/// The glossaries the library has for the other volumes of [bookFile]'s
+/// series, those before it and those after (none when the reader keeps
+/// each volume's to itself).
+Future<SeriesGlossaries> seriesGlossaries(String bookFile) async {
+  const none = (before: <BookGlossary>[], after: <BookGlossary>[]);
+  if (!await seriesGlossaryShared()) return none;
+  final others = await seriesFiles(bookFile);
+  if (others.isEmpty) return none;
+  final ordered = await inVolumeOrder([bookFile, ...others]);
+  final at = ordered.indexOf(bookFile);
+  final before = <BookGlossary>[], after = <BookGlossary>[];
+  for (var i = 0; i < ordered.length; i++) {
+    if (i == at) continue;
+    final glossary = await GlossaryService.instance.load(ordered[i]);
+    if (glossary.complete && !glossary.isEmpty) {
+      (i < at ? before : after).add(glossary);
+    }
+  }
+  return (before: before, after: after);
+}
+
+/// [glossary] agreeing with the other volumes of its series ([others],
+/// those before it; [later], those after) on the words it has itself (no
+/// name is added): one form for the series.
 BookGlossary agreeWithSeries(
-    BookGlossary glossary, Iterable<BookGlossary> others) {
+    BookGlossary glossary, Iterable<BookGlossary> others,
+    {Iterable<BookGlossary> later = const []}) {
   final mine = {for (final e in glossary.entries) e.source};
-  return inheritSeries(
-      glossary,
-      [
-        for (final o in others)
+  List<BookGlossary> only(Iterable<BookGlossary> volumes) => [
+        for (final o in volumes)
           o.copyWith(entries: [
             for (final e in o.entries)
               if (mine.contains(e.source)) e,
           ]),
-      ],
-      mine.join('\n'));
+      ];
+  return inheritSeries(glossary, only(others), mine.join('\n'),
+      later: only(later));
 }
 
 /// Books just put in one series ([files]): each one's glossary takes what
@@ -102,29 +142,48 @@ BookGlossary agreeWithSeries(
 Future<int> shareWithinSeries(List<String> files,
     {Future<String> Function(String file)? pathOf}) async {
   if (!await seriesGlossaryShared()) return 0;
+  final ordered = await inVolumeOrder(files);
   final glossaries = <String, BookGlossary>{};
-  for (final file in files) {
+  for (final file in ordered) {
     final g = await GlossaryService.instance.load(file);
     if (g.complete && !g.isEmpty) glossaries[file] = g;
   }
+  final order = glossaries.keys.toList();
   var changed = 0;
-  for (final file in glossaries.keys.toList()) {
-    final next = agreeWithSeries(glossaries[file]!, [
-      for (final other in glossaries.entries)
-        if (other.key != file) other.value,
-    ]);
-    if (identical(next, glossaries[file])) continue;
+  for (var i = 0; i < order.length; i++) {
+    final file = order[i];
+    final was = glossaries[file]!;
+    final next = agreeWithSeries(
+        was, [for (final f in order.take(i)) glossaries[f]!],
+        later: [for (final f in order.skip(i + 1)) glossaries[f]!]);
+    if (identical(next, was)) continue;
     glossaries[file] = next;
     changed++;
     await GlossaryService.instance.save(file, next);
+    final now = {for (final e in next.entries) e.source: e.target};
+    final renames = [
+      for (final e in was.entries)
+        if (e.target.isNotEmpty &&
+            (now[e.source] ?? '').isNotEmpty &&
+            now[e.source] != e.target)
+          (source: e.source, from: e.target, to: now[e.source]!),
+    ];
     try {
       final path = await (pathOf ?? getFilePath)(file);
-      await repairTranslatedNames(
-          bookFile: file, bookPath: path, glossary: next);
+      await inTurn(file, () async {
+        await renameTranslatedNames(
+            bookFile: file, bookPath: path, renames: renames);
+        await repairTranslatedNames(
+            bookFile: file, bookPath: path, glossary: next);
+      });
     } catch (e) {
       AppLogger()
           .warning('Translations not set right', tag: 'Glossary', error: e);
     }
+  }
+  if (changed > 0) {
+    AppLogger().info('Series glossaries made one',
+        tag: 'Glossary', metadata: {'volumes': changed});
   }
   return changed;
 }

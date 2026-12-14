@@ -209,8 +209,10 @@ class BookGlossary {
   /// heroine's title, and every witch of the book written so; ちゃん =
   /// 찬): [upgradeGlossary] sets that right from the book, without the
   /// model. One of version 4 may list grammar as people (だって = 닷테,
-  /// にした = 니시타, さんの = 산노).
-  static const currentVersion = 5;
+  /// にした = 니시타, さんの = 산노); one of version 5 a name written one
+  /// way in one volume of a series and another way in the next (エリフ
+  /// 에리프 / 엘리프), each volume keeping its own guess.
+  static const currentVersion = 6;
 
   /// The version this glossary was made as.
   final int version;
@@ -1438,40 +1440,66 @@ List<GlossaryCandidate> unnamedCandidates(
   ];
 }
 
-/// [glossary] with what earlier volumes of the series settled ([earlier],
-/// their glossaries): a name this book has that it has no entry for is
-/// taken over, and so is the way a name is written where the earlier
-/// volume knew better - the reader set it, or that book gave its reading
-/// and this one does not (風宮 without furigana in volume 1, かざみや in
-/// volume 2).
+/// A word a glossary writes another way now: [from] was its Korean, [to]
+/// is.
+typedef GlossaryRename = ({String source, String from, String to});
+
+/// The glossaries of a book's series around it, in the order of their
+/// volumes: those before it and those after.
+typedef SeriesGlossaries = ({
+  List<BookGlossary> before,
+  List<BookGlossary> after,
+});
+
+/// [glossary] with what the other volumes of its series settled
+/// ([earlier]: the volumes before it, [later]: those after): a name this
+/// book has that it has no entry for is taken over, and every word it has
+/// is written as the series writes it - one form for the series, chosen
+/// as [_seriesForm] does (the reader's word, then the form a book's own
+/// reading gives, then the form most volumes have, then the earliest
+/// volume's). Each volume once made its own guesses and kept them: エリフ
+/// was 에리프 in one volume and 엘리프 in the next, 新条 신조 and 신지요,
+/// 明人 아키토 and 아키히토. The reader's own entries here stay.
 BookGlossary inheritSeries(
-    BookGlossary glossary, Iterable<BookGlossary> earlier, String text) {
+    BookGlossary glossary, Iterable<BookGlossary> earlier, String text,
+    {Iterable<BookGlossary> later = const []}) {
   final entries = {for (final e in glossary.entries) e.source: e};
+  final before = earlier.toList(), after = later.toList();
   var changed = false;
-  for (final other in earlier) {
+  // Names this book has and no entry here holds.
+  final added = <String>{};
+  for (final other in [...before, ...after]) {
     for (final e in other.entries) {
       if (e.target.isEmpty || !e.isName || !text.contains(e.source)) continue;
       // (A volume not gone through again yet may still list ちゃん.)
       if (!e.edited && _neverAName(e.source)) continue;
-      final mine = entries[e.source];
-      if (mine == null) {
-        entries[e.source] = e.copyWith(edited: false);
-        changed = true;
-        continue;
-      }
-      if (mine.edited || mine.target == e.target) continue;
-      final theirsKnows = e.edited || e.reading != null;
-      final mineKnows = mine.reading != null;
-      if (theirsKnows && !mineKnows) {
-        entries[e.source] = mine.copyWith(target: e.target);
-        changed = true;
-      }
+      if (entries.containsKey(e.source)) continue;
+      entries[e.source] = e.copyWith(edited: false);
+      added.add(e.source);
+      changed = true;
+    }
+  }
+  if (before.isNotEmpty || after.isNotEmpty) {
+    for (final source in entries.keys.toList()) {
+      final mine = entries[source]!;
+      if (mine.edited) continue;
+      final pick = _seriesForm(source, added.contains(source) ? null : mine,
+          before, after);
+      if (pick == null || pick.target == mine.target) continue;
+      // (The reader's word is the reader's here too, as an edit passed
+      // on is; and a word is one kind of word across the series.)
+      entries[source] = mine.copyWith(
+          target: pick.target,
+          kind: pick.kind,
+          edited: pick.edited,
+          family: () => pick.family);
+      changed = true;
     }
   }
   // How two people speak to each other carries over where this volume
   // does not say.
   final pairs = [...glossary.speech];
-  for (final other in earlier) {
+  for (final other in [...before, ...after]) {
     for (final p in other.speech) {
       if (!text.contains(p.from) || !text.contains(p.to)) continue;
       if (pairs.any((q) => q.from == p.from && q.to == p.to)) continue;
@@ -1483,6 +1511,69 @@ BookGlossary inheritSeries(
       ? glossary.copyWith(
           entries: tidyNames(entries.values.toList()), speech: pairs)
       : glossary;
+}
+
+/// The entry [source] is written as across a series: of [before] (the
+/// volumes before this one, in order), this volume's own [mine] (null:
+/// it has no entry of its own) and [after], the one the reader set; else
+/// the one a book's own reading (furigana) spells - first a spelling
+/// with a large や/ゆ/よ/つ read small, which only an engine's answer
+/// chose (誠秀 せいしゆう: 세이슈, not 세이시유 as written), then the
+/// reading as written; else the form most volumes have; else the
+/// earliest volume's. Null when no volume has it.
+GlossaryEntry? _seriesForm(String source, GlossaryEntry? mine,
+    List<BookGlossary> before, List<BookGlossary> after) {
+  final found = <(GlossaryEntry, int)>[];
+  void add(GlossaryEntry? e, int at) {
+    if (e == null || e.target.trim().isEmpty) return;
+    if (!e.edited && _neverAName(e.source)) return;
+    found.add((e, at));
+  }
+
+  GlossaryEntry? of(BookGlossary g) =>
+      g.entries.where((e) => e.source == source).firstOrNull;
+  for (var i = 0; i < before.length; i++) {
+    add(of(before[i]), i);
+  }
+  add(mine, before.length);
+  for (var i = 0; i < after.length; i++) {
+    add(of(after[i]), before.length + 1 + i);
+  }
+  if (found.isEmpty) return null;
+  final votes = <String, int>{};
+  for (final (e, _) in found) {
+    votes[e.target] = (votes[e.target] ?? 0) + 1;
+  }
+  final readings = {
+    for (final (e, _) in found)
+      if (e.reading != null && e.reading!.isNotEmpty) _hiragana(e.reading!),
+  };
+  final asWritten = {
+    for (final r in readings) spellName(source, r).replaceAll(' ', ''),
+  };
+  final readSmall = <String>{
+    for (final r in readings)
+      for (final v in readingVariants(r).skip(1))
+        if (spellName(source, v) != spellName(source, r))
+          spellName(source, v).replaceAll(' ', ''),
+  };
+  int spelled(GlossaryEntry e) {
+    final bare = e.target.replaceAll(' ', '');
+    return readSmall.contains(bare) ? 2 : asWritten.contains(bare) ? 1 : 0;
+  }
+
+  int rank((GlossaryEntry, int) a, (GlossaryEntry, int) b) {
+    int flag(bool x, bool y) => (x ? 1 : 0) - (y ? 1 : 0);
+    final edited = flag(a.$1.edited, b.$1.edited);
+    if (edited != 0) return edited;
+    final read = spelled(a.$1).compareTo(spelled(b.$1));
+    if (read != 0) return read;
+    final more = votes[a.$1.target]!.compareTo(votes[b.$1.target]!);
+    if (more != 0) return more;
+    return b.$2.compareTo(a.$2);
+  }
+
+  return found.reduce((a, b) => rank(a, b) >= 0 ? a : b).$1;
 }
 
 // ---------------------------------------------------------------------------

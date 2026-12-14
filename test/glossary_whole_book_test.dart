@@ -228,16 +228,19 @@ void main() {
 
   test('another volume of the series gives the reading this one lacks',
       () async {
-    GlossaryService.seriesOf = (file) async => [
-          const BookGlossary(complete: true, entries: [
-            GlossaryEntry(
-                source: '風宮',
-                target: '카자미야',
-                reading: 'かざみや',
-                kind: GlossaryKind.person,
-                gender: GlossaryGender.male),
-          ]),
-        ];
+    GlossaryService.seriesOf = (file) async => (
+          before: [
+            const BookGlossary(complete: true, entries: [
+              GlossaryEntry(
+                  source: '風宮',
+                  target: '카자미야',
+                  reading: 'かざみや',
+                  kind: GlossaryKind.person,
+                  gender: GlossaryGender.male),
+            ]),
+          ],
+          after: <BookGlossary>[],
+        );
     final server = _Gemini(
       whole: (_) => (503, ''),
       lines: (prompt) =>

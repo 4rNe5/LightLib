@@ -318,6 +318,68 @@ String enforceGlossary(
   return text;
 }
 
+/// Whether [word]'s last syllable ends in a consonant (샬 yes, 샤르 no),
+/// and whether that consonant is ㄹ (with 로, not 으로).
+(bool, bool) _final(String word) {
+  final j = _jamo(word[word.length - 1]);
+  if (j == null) return (false, false);
+  return (j.$3 != 0, j.$3 == 8);
+}
+
+/// Particles that change with the word before them: after a vowel, and
+/// after a consonant.
+const _particlePairs = [
+  ('는', '은'), ('가', '이'), ('를', '을'), ('와', '과'), ('야', '아'),
+  ('랑', '이랑'), ('여', '이여'), ('라고', '이라고'), ('라는', '이라는'),
+  ('라', '이라'), ('나', '이나'), ('였다', '이었다'), ('다', '이다'),
+];
+
+/// [particle] as it is written after [name]: 샤르 takes 는 where 샬
+/// took 은, 로 where 샬 took 로 and 에리 took 로, 으로 after any other
+/// consonant.
+String _particleAfter(String name, String particle) {
+  if (particle.isEmpty) return particle;
+  final (consonant, rieul) = _final(name);
+  if (particle == '로' || particle == '으로' ||
+      particle.startsWith('로') || particle.startsWith('으로')) {
+    final tail = particle.startsWith('으로')
+        ? particle.substring(2)
+        : particle.substring(1);
+    return '${consonant && !rieul ? '으로' : '로'}$tail';
+  }
+  for (final (vowel, cons) in _particlePairs) {
+    if (particle == vowel || particle == cons) return consonant ? cons : vowel;
+  }
+  // 샬이는, 샬이도: the 이 a name ending in a consonant is said with.
+  if (particle.startsWith('이') && _particles.contains(particle.substring(1))) {
+    final rest = particle.substring(1);
+    return consonant ? particle : _particleAfter(name, rest);
+  }
+  for (final (vowel, cons) in _particlePairs) {
+    for (final a in [vowel, cons]) {
+      final rest = particle.startsWith(a) ? particle.substring(a.length) : '';
+      if (rest.isNotEmpty && _particles.contains(rest)) {
+        return '${consonant ? cons : vowel}$rest';
+      }
+    }
+  }
+  return particle;
+}
+
+/// [translation] with a name written [from] written [to] instead, its
+/// particles fitted to the new name (샬은 → 샤르는): only whole words -
+/// the name, alone or with a particle - so 에리 is not changed inside
+/// 에리프. For a glossary entry the series now writes another way.
+String renameInTranslation(String translation, String from, String to) {
+  if (from.isEmpty || to.isEmpty || from == to) return translation;
+  final word = RegExp('(?<![가-힣])${RegExp.escape(from)}([가-힣]*)');
+  return translation.replaceAllMapped(word, (m) {
+    final rest = m.group(1)!;
+    if (!_particles.contains(rest)) return m.group(0)!;
+    return '$to${_particleAfter(to, rest)}';
+  });
+}
+
 final _politeJapanese = RegExp(r'です|ます|ません|ましょう|ください|ございま');
 final _politeKorean = RegExp(r'요|니다|니까|세요|십시오|죠');
 

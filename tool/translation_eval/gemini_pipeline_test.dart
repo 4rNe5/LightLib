@@ -385,10 +385,13 @@ void main() {
       final service = GlossaryService.instance..directory = () async => dir;
       final series = env('EVAL_SERIES')?.split(',') ?? const [];
       if (series.isNotEmpty) {
-        GlossaryService.seriesOf = (_) async => [
-              for (final path in series)
-                BookGlossary.decode(File(path).readAsStringSync()),
-            ];
+        GlossaryService.seriesOf = (_) async => (
+              before: [
+                for (final path in series)
+                  BookGlossary.decode(File(path).readAsStringSync()),
+              ],
+              after: <BookGlossary>[],
+            );
       }
       glossary = await service.make(
           bookFile: 'eval.epub', bookPath: source, translator: translator);
