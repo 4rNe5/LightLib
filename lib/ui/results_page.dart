@@ -16,6 +16,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/annas_archieve.dart' show BookData;
 import 'package:openlib/services/search_manager.dart' show SearchProviderId;
+import 'package:openlib/services/library_organization.dart' show LibraryBook;
 import 'package:openlib/services/search_results.dart';
 import 'package:openlib/state/state.dart' as app_state;
 import 'package:openlib/ui/book_info_page.dart';
@@ -211,6 +212,9 @@ class _ResultsState extends ConsumerState<_Results> {
     final scheme = Theme.of(context).colorScheme;
     final language = ref.watch(app_state.selectedLanguageState);
     final format = ref.watch(app_state.selectedFileTypeState);
+    // The volumes already in the library, by series (from their titles).
+    final owned = ownedVolumes(
+        ref.watch(app_state.libraryBooksProvider).valueOrNull ?? const []);
     final grouped = groupResults(
       _books,
       language: language == 'All' ? null : language,
@@ -267,6 +271,8 @@ class _ResultsState extends ConsumerState<_Results> {
                   series: grouped.series[i],
                   language: language == 'All' ? null : language,
                   onOpen: _open,
+                  owned: owned[seriesKey(grouped.series[i].series)] ??
+                      const {},
                 ),
               ),
             ),
@@ -451,9 +457,13 @@ class SeriesCard extends StatelessWidget {
     required this.series,
     required this.onOpen,
     this.language,
+    this.owned = const {},
   });
 
   final SeriesGroup series;
+
+  /// Volume numbers of this series already in the library.
+  final Set<double> owned;
   final String? language;
   final ValueChanged<BookData> onOpen;
 
@@ -509,6 +519,11 @@ class SeriesCard extends StatelessWidget {
         if (v.best.facts.format != null) v.best.facts.format!,
     };
     final cover = s.cover;
+    // Volumes found that the library does not have, in order.
+    final missing = [
+      for (final v in s.volumes)
+        if (v.volume.number != null && !owned.contains(v.volume.number)) v,
+    ];
     return Material(
       key: ValueKey('series-${s.series}'),
       color: scheme.surfaceContainer,
@@ -570,6 +585,7 @@ class SeriesCard extends StatelessWidget {
                         _VolumeChip(
                           key: ValueKey('volume-${s.series}-${v.volume.display}'),
                           label: v.volume.display,
+                          have: owned.contains(v.volume.number),
                           strong: language == null ||
                               v.best.facts.language == language,
                           multiple: v.files.length > 1,
@@ -586,6 +602,19 @@ class SeriesCard extends StatelessWidget {
                         ),
                     ],
                   ),
+                  if (missing.isNotEmpty && owned.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      key: ValueKey('seriesMissing-${s.series}'),
+                      style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      onPressed: () => onOpen(missing.first.best.book),
+                      icon: const Icon(Icons.download_rounded, size: 18),
+                      label: Text(l10n.seriesMissingNext(missing.length,
+                          l10n.volumeNumber(missing.first.volume.display))),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -596,6 +625,20 @@ class SeriesCard extends StatelessWidget {
   }
 }
 
+/// The volumes the library has, by series ([seriesKey] of the series its
+/// titles name).
+Map<String, Set<double>> ownedVolumes(List<LibraryBook> books) {
+  final out = <String, Set<double>>{};
+  for (final b in books) {
+    final v = volumeOf(b.title);
+    final n = v.number;
+    final key = seriesKey(v.series);
+    if (n == null || key.isEmpty) continue;
+    (out[key] ??= {}).add(n);
+  }
+  return out;
+}
+
 class _VolumeChip extends StatelessWidget {
   const _VolumeChip({
     super.key,
@@ -604,9 +647,13 @@ class _VolumeChip extends StatelessWidget {
     required this.multiple,
     required this.onTap,
     this.onLongPress,
+    this.have = false,
   });
 
   final String label;
+
+  /// The library has this volume already.
+  final bool have;
 
   /// The best file is in the language asked for.
   final bool strong;
@@ -630,6 +677,10 @@ class _VolumeChip extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 38),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (have) ...[
+              Icon(Icons.check_rounded, size: 14, color: scheme.primary),
+              const SizedBox(width: 3),
+            ],
             Text(label,
                 textAlign: TextAlign.center,
                 style: TextStyle(

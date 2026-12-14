@@ -6,4 +6,9 @@
     <string name="widget_recap_description">체크포인트, 연속 독서, 4주간의 독서</string>
     <string name="widget_preview_title">읽고 있는 책</string>
     <string name="widget_preview_author">저자</string>
+    <string name="widget_shelf_name">책장</string>
+    <string name="widget_shelf_description">읽는 책과 새로 들어온 책, 누르면 바로 열려요</string>
+    <string name="shortcut_continue">이어 읽기</string>
+    <string name="shortcut_search">검색</string>
+    <string name="shortcut_words">단어장</string>
 </resources>

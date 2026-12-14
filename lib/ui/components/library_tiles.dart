@@ -16,6 +16,8 @@ import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/book_covers.dart';
 import 'package:openlib/services/hidden_covers.dart';
 import 'package:openlib/services/library_organization.dart';
+import 'package:openlib/services/search_results.dart' show volumeOf;
+import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/services/local_book_import.dart'
     show isLocalImagePath, localImageFilePath;
 import 'package:openlib/ui/components/book_card_widget.dart'
@@ -407,18 +409,18 @@ class HiddenCover extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.child, this.color});
+  const _Pill({super.key, required this.child, this.color});
   final Widget child;
   final Color? color;
 
   @override
+  // (No blur behind it: a shelf has a few of these on every cover, and
+  // each blur is a layer of its own drawn again with every frame.)
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
+        child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            color: color ?? Colors.black.withAlpha(110),
+            color: color ?? Colors.black.withAlpha(150),
             child: DefaultTextStyle.merge(
               style: const TextStyle(
                   fontSize: 9.5,
@@ -431,7 +433,53 @@ class _Pill extends StatelessWidget {
               ),
             ),
           ),
-        ),
+      );
+}
+
+/// The volume a title names, as the shelf writes it ("3권"); null when it
+/// names none.
+String? volumeLabel(AppLocalizations l10n, String title) {
+  final v = volumeOf(title);
+  if (v.number == null) return null;
+  return l10n.volumeNumber(v.display);
+}
+
+/// How much of [fileName] is translated, as a pill over its cover:
+/// "72%" while under way, a check once done; nothing before it starts.
+class TranslationPill extends StatelessWidget {
+  const TranslationPill({super.key, required this.fileName});
+
+  final String fileName;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TranslationReadiness.instance,
+        builder: (context, _) {
+          final r = TranslationReadiness.instance.of(fileName);
+          if (r == null || r.done <= 0) return const SizedBox.shrink();
+          final l10n = AppLocalizations.of(context);
+          return Semantics(
+            label: r.complete
+                ? l10n.translationReadyDone
+                : l10n.translationReadyPercent(r.percent),
+            child: ExcludeSemantics(
+              child: _Pill(
+                key: ValueKey('translationPill-$fileName'),
+                color: r.complete ? const Color(0xCC1565C0) : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(r.complete ? Icons.g_translate : Icons.translate),
+                    if (!r.complete) ...[
+                      const SizedBox(width: 3),
+                      Text('${r.percent}%'),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       );
 }
 
@@ -517,8 +565,17 @@ class LibraryGridTile extends StatelessWidget {
     this.heroTag,
   });
 
-  /// Height of the title and the line under it.
+  /// Height of the title and the line under it, at the size text is
+  /// drawn at here (it grew with the app's text size and was cut off).
   static const captionHeight = 46.0;
+
+  static double captionHeightOf(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // 7 over the title, 2 between, and room for a line whose glyphs
+    // reach past their height (a bar beside a percent: 2 px at 1.3x).
+    final lines = 11 + scaler.scale(13) * 1.45 + scaler.scale(11) * 1.45;
+    return lines < captionHeight ? captionHeight : lines.ceilToDouble();
+  }
 
   final LibraryBook book;
   final VoidCallback onTap;
@@ -611,12 +668,39 @@ class LibraryGridTile extends StatelessWidget {
                           child: Icon(Icons.check),
                         ),
                       ),
-                    if (format == 'PDF')
-                      const Positioned(
-                        bottom: 7,
-                        right: 6,
-                        child: _Pill(child: Text('PDF')),
+                    // The volume (a long title loses it under the cover)
+                    // and how much is translated, at the foot.
+                    Positioned(
+                      left: 6,
+                      right: 6,
+                      bottom: 7,
+                      child: Row(
+                        children: [
+                          // (A narrow tile cuts the volume short, never
+                          // the row.)
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: switch (volumeLabel(l10n, book.title)) {
+                                final v? => _Pill(
+                                    key: ValueKey('volumePill-${book.id}'),
+                                    child: Text(v,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis)),
+                                null => const SizedBox.shrink(),
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          if (format == 'PDF')
+                            const _Pill(child: Text('PDF'))
+                          else
+                            TranslationPill(
+                                fileName: book.book.getFileName()),
+                        ],
                       ),
+                    ),
                     // Being chosen: the ones not chosen step back, the
                     // chosen ones carry a mark.
                     if (selected == false)
@@ -653,14 +737,18 @@ class LibraryGridTile extends StatelessWidget {
             ),
           ),
           SizedBox(
-            height: captionHeight,
+            height: captionHeightOf(context),
             child: Padding(
               padding: const EdgeInsets.only(top: 7, left: 2, right: 2),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  MarqueeText(
+                  // (Still: the volume is on the cover. A title scrolling
+                  // under every cover kept the shelf drawing.)
+                  Text(
                     book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -678,7 +766,190 @@ class LibraryGridTile extends StatelessWidget {
                           fontSize: 11, color: scheme.onSurfaceVariant),
                     )
                   else
-                    SizedBox(height: 15, child: ReadingLine(book: book)),
+                    SizedBox(
+                        height: MediaQuery.textScalerOf(context)
+                            .scale(15)
+                            .clamp(15.0, 30.0),
+                        child: ReadingLine(book: book)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A series on the shelf as one tile, the size of a book's: its volumes'
+/// covers stacked (the one to read next in front), how many there are,
+/// and in its caption how far the series was read and which volume is
+/// next.
+class LibrarySeriesTile extends StatelessWidget {
+  const LibrarySeriesTile({
+    super.key,
+    required this.series,
+    required this.onTap,
+    this.onLongPress,
+    this.selected,
+  });
+
+  final LibrarySeries series;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  /// While books are being chosen: whether all of this series' are.
+  final bool? selected;
+
+  /// What the caption's second line says: "3/7 · next vol. 4", the count
+  /// read alone when the next has no number, or "Finished".
+  static String progressLine(AppLocalizations l10n, LibrarySeries series) {
+    final total = series.volumes.length;
+    final done = series.finished;
+    final next = series.next;
+    if (next == null) return l10n.statusCompleted;
+    final label = volumeLabel(l10n, next.title);
+    return label == null
+        ? l10n.seriesTileCount(done, total)
+        : l10n.seriesTileNext(done, total, label);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final front = series.next ?? series.volumes.first;
+    final behind = [
+      for (final v in series.volumes)
+        if (v.id != front.id) v,
+    ].take(2).toList();
+    Widget card(LibraryBook book) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(40),
+                blurRadius: 6,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: BookCover(book: book),
+          ),
+        );
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, box) {
+              // The covers behind stand a little up and to the end, each
+              // a step smaller, so the stack keeps the tile's size.
+              const step = 6.0;
+              final depth = behind.length;
+              final inset = step * depth;
+              return Stack(
+                children: [
+                  for (var i = depth - 1; i >= 0; i--)
+                    Positioned(
+                      left: step * (i + 1),
+                      top: inset - step * (i + 1),
+                      width: box.maxWidth - inset,
+                      height: box.maxHeight - inset,
+                      child: Opacity(
+                          opacity: 1 - 0.18 * (i + 1),
+                          child: card(behind[i])),
+                    ),
+                  Positioned(
+                    left: 0,
+                    top: inset,
+                    width: box.maxWidth - inset,
+                    height: box.maxHeight - inset,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        card(front),
+                        Positioned(
+                          left: 6,
+                          bottom: 7,
+                          child: _Pill(
+                            key: ValueKey('seriesCount-${series.name}'),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.layers_outlined),
+                                const SizedBox(width: 3),
+                                Text(l10n.seriesVolumes(series.volumes.length)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (selected == false)
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Color(0x66000000),
+                              borderRadius:
+                                  BorderRadius.all(Radius.circular(10)),
+                            ),
+                          ),
+                        if (selected != null)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: selected!
+                                    ? scheme.primary
+                                    : const Color(0x99000000),
+                                border:
+                                    Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              child: selected!
+                                  ? Icon(Icons.check,
+                                      size: 16, color: scheme.onPrimary)
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+          SizedBox(
+            height: LibraryGridTile.captionHeightOf(context),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 7, left: 2, right: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    series.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    progressLine(l10n, series),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.primary),
+                  ),
                 ],
               ),
             ),

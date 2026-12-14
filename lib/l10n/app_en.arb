@@ -712,9 +712,9 @@
   "@welcomeTitle": {
     "description": "Onboarding welcome heading"
   },
-  "welcomeSubtitle": "Your personal gateway to a world of knowledge. Let's get you set up.",
+  "welcomeSubtitle": "Japanese light novels as they were written, with a translation beside them. A few choices first.",
   "@welcomeSubtitle": {
-    "description": "Onboarding welcome body"
+    "description": "welcomeSubtitle"
   },
   "whereToStoreBooks": "Where should we store your books?",
   "@whereToStoreBooks": {
@@ -4111,5 +4111,382 @@
   "batchApiError": "Could not reach the Batch API. Retrying.",
   "@batchApiError": {
     "description": "Batch queue: the API could not be reached"
+  },
+  "translationReadyDone": "Translated",
+  "@translationReadyDone": {
+    "description": "translationReadyDone"
+  },
+  "translationReadyPercent": "{percent}% translated",
+  "@translationReadyPercent": {
+    "description": "translationReadyPercent",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "seriesTileCount": "{done}/{total} read",
+  "@seriesTileCount": {
+    "description": "seriesTileCount",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "seriesTileNext": "{done}/{total} · next {volume}",
+  "@seriesTileNext": {
+    "description": "seriesTileNext",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesTranslationSummary": "Translated: {done} of {total} volumes, {going} under way",
+  "@seriesTranslationSummary": {
+    "description": "seriesTranslationSummary",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "going": {
+        "type": "int"
+      }
+    }
+  },
+  "seriesMissing": "Not in the library: vol. {volumes}",
+  "@seriesMissing": {
+    "description": "seriesMissing",
+    "placeholders": {
+      "volumes": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesContinueWith": "Read {volume}",
+  "@seriesContinueWith": {
+    "description": "seriesContinueWith",
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
+  "clear": "Clear",
+  "@clear": {
+    "description": "clear"
+  },
+  "recapStreakDays": "{count}-day streak",
+  "@recapStreakDays": {
+    "description": "recapStreakDays",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryEmptyFind": "Find books",
+  "@libraryEmptyFind": {
+    "description": "libraryEmptyFind"
+  },
+  "libraryEmptyAccount": "Bring my library from the account",
+  "@libraryEmptyAccount": {
+    "description": "libraryEmptyAccount"
+  },
+  "translationTranslatingAhead": "Translating · {count} left · next {ahead} paragraphs ready",
+  "@translationTranslatingAhead": {
+    "description": "translationTranslatingAhead",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "ahead": {
+        "type": "int"
+      }
+    }
+  },
+  "paragraphMenu": "Paragraph",
+  "@paragraphMenu": {
+    "description": "paragraphMenu"
+  },
+  "paragraphOriginal": "Original",
+  "@paragraphOriginal": {
+    "description": "paragraphOriginal"
+  },
+  "paragraphTranslation": "Translation",
+  "@paragraphTranslation": {
+    "description": "paragraphTranslation"
+  },
+  "paragraphRetranslate": "Translate again",
+  "@paragraphRetranslate": {
+    "description": "paragraphRetranslate"
+  },
+  "paragraphFixName": "Fix a name in the glossary",
+  "@paragraphFixName": {
+    "description": "paragraphFixName"
+  },
+  "paragraphCopyOriginal": "Copy original",
+  "@paragraphCopyOriginal": {
+    "description": "paragraphCopyOriginal"
+  },
+  "paragraphRetranslating": "This paragraph is being translated again",
+  "@paragraphRetranslating": {
+    "description": "paragraphRetranslating"
+  },
+  "readerOtherDeviceTitle": "Read further on another device",
+  "@readerOtherDeviceTitle": {
+    "description": "readerOtherDeviceTitle"
+  },
+  "readerOtherDeviceBody": "This book was read to {percent}% on another device. Go there?",
+  "@readerOtherDeviceBody": {
+    "description": "readerOtherDeviceBody",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "readerOtherDeviceStay": "Stay here",
+  "@readerOtherDeviceStay": {
+    "description": "readerOtherDeviceStay"
+  },
+  "readerOtherDeviceGo": "Go to {percent}%",
+  "@readerOtherDeviceGo": {
+    "description": "readerOtherDeviceGo",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "readerNextVolume": "Next volume",
+  "@readerNextVolume": {
+    "description": "readerNextVolume"
+  },
+  "readerNextVolumeRead": "Read",
+  "@readerNextVolumeRead": {
+    "description": "readerNextVolumeRead"
+  },
+  "widgetShelfTitle": "Shelf",
+  "@widgetShelfTitle": {
+    "description": "widgetShelfTitle"
+  },
+  "estimateNothingLeft": "Everything is translated already",
+  "@estimateNothingLeft": {
+    "description": "estimateNothingLeft"
+  },
+  "estimateDevice": "{paragraphs} paragraphs left · on this phone",
+  "@estimateDevice": {
+    "description": "estimateDevice",
+    "placeholders": {
+      "paragraphs": {
+        "type": "int"
+      }
+    }
+  },
+  "estimateCloud": "{paragraphs} paragraphs left · about {requests} requests",
+  "@estimateCloud": {
+    "description": "estimateCloud",
+    "placeholders": {
+      "paragraphs": {
+        "type": "int"
+      },
+      "requests": {
+        "type": "int"
+      }
+    }
+  },
+  "estimateGeminiFree": "{paragraphs} paragraphs left · about {requests} requests · {days} day(s) of the free quota",
+  "@estimateGeminiFree": {
+    "description": "estimateGeminiFree",
+    "placeholders": {
+      "paragraphs": {
+        "type": "int"
+      },
+      "requests": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "estimateClaude": "{paragraphs} paragraphs left · about {requests} requests · about {cost}",
+  "@estimateClaude": {
+    "description": "estimateClaude",
+    "placeholders": {
+      "paragraphs": {
+        "type": "int"
+      },
+      "requests": {
+        "type": "int"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesMissingNext": "{count} not in the library · open {volume}",
+  "@seriesMissingNext": {
+    "description": "seriesMissingNext",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
+  "liveDownloadsTitle": "Downloading books",
+  "@liveDownloadsTitle": {
+    "description": "liveDownloadsTitle"
+  },
+  "liveDownloadsText": "{done}/{total} books · {percent}%",
+  "@liveDownloadsText": {
+    "description": "liveDownloadsText",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "liveDownloadsChannel": "Download progress",
+  "@liveDownloadsChannel": {
+    "description": "liveDownloadsChannel"
+  },
+  "liveBatchTitle": "Claude batch translation",
+  "@liveBatchTitle": {
+    "description": "liveBatchTitle"
+  },
+  "liveBatchText": "{done}/{books} books done · {percent}%",
+  "@liveBatchText": {
+    "description": "liveBatchText",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "books": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "liveBatchChannel": "Batch translation progress",
+  "@liveBatchChannel": {
+    "description": "liveBatchChannel"
+  },
+  "onboardingFeatureTranslate": "Whole books translated ahead - on the phone, with Gemini or with Claude",
+  "@onboardingFeatureTranslate": {
+    "description": "onboardingFeatureTranslate"
+  },
+  "onboardingFeatureSync": "Your library, places and translations on every device and the web",
+  "@onboardingFeatureSync": {
+    "description": "onboardingFeatureSync"
+  },
+  "onboardingFeatureSeries": "Series kept together, read on into the next volume",
+  "@onboardingFeatureSeries": {
+    "description": "onboardingFeatureSeries"
+  },
+  "onboardingBack": "Back",
+  "@onboardingBack": {
+    "description": "onboardingBack"
+  },
+  "onboardingSkip": "Later",
+  "@onboardingSkip": {
+    "description": "onboardingSkip"
+  },
+  "onboardingAccountTitle": "Your account",
+  "@onboardingAccountTitle": {
+    "description": "onboardingAccountTitle"
+  },
+  "onboardingAccountBody": "Signed in, this phone takes the library, places, translations and API keys your other devices have. You can also do it later in Settings → Sync.",
+  "@onboardingAccountBody": {
+    "description": "onboardingAccountBody"
+  },
+  "onboardingEngineTitle": "What translates?",
+  "@onboardingEngineTitle": {
+    "description": "onboardingEngineTitle"
+  },
+  "onboardingEngineBody": "You can change it any time in Settings → Translation. Signed in, a key you set elsewhere may already be here.",
+  "@onboardingEngineBody": {
+    "description": "onboardingEngineBody"
+  },
+  "onboardingEngineDeviceNote": "Translating on the phone needs its model first (a few GB).",
+  "@onboardingEngineDeviceNote": {
+    "description": "onboardingEngineDeviceNote"
+  },
+  "onboardingEngineDeviceGet": "Get the model",
+  "@onboardingEngineDeviceGet": {
+    "description": "onboardingEngineDeviceGet"
+  },
+  "onboardingNotifyTitle": "Notifications and updates",
+  "@onboardingNotifyTitle": {
+    "description": "onboardingNotifyTitle"
+  },
+  "onboardingNotifyBody": "Downloads, sync and whole-book translations, while they run and when they end.",
+  "@onboardingNotifyBody": {
+    "description": "onboardingNotifyBody"
+  },
+  "whatsNewHighlights": "Highlights",
+  "@whatsNewHighlights": {
+    "description": "whatsNewHighlights"
+  },
+  "whatsNewReleaseNotes": "Release notes",
+  "@whatsNewReleaseNotes": {
+    "description": "whatsNewReleaseNotes"
+  },
+  "whatsNew3Library": "Library: a series is one tile - its page has where you are, the volumes you lack and how far it is translated.",
+  "@whatsNew3Library": {
+    "description": "whatsNew3Library"
+  },
+  "whatsNew3Readiness": "Translation: each book shows how much is translated, the book you read next goes first, and the card says what is left and what it costs.",
+  "@whatsNew3Readiness": {
+    "description": "whatsNew3Readiness"
+  },
+  "whatsNew3Engines": "Claude whole books in batches at half the price; names kept one way across a series.",
+  "@whatsNew3Engines": {
+    "description": "whatsNew3Engines"
+  },
+  "whatsNew3Reader": "Reading: the next volume from the last page, a menu per paragraph (translate again, fix a name, copy), and a question when another device read further.",
+  "@whatsNew3Reader": {
+    "description": "whatsNew3Reader"
+  },
+  "whatsNew3Widgets": "Widgets: a shelf of the books you are reading; a tap opens the book itself. Hold the app icon for shortcuts.",
+  "@whatsNew3Widgets": {
+    "description": "whatsNew3Widgets"
+  },
+  "whatsNew3Live": "Live Updates (Android 16): downloads and batch translations on the lock screen and status bar.",
+  "@whatsNew3Live": {
+    "description": "whatsNew3Live"
+  },
+  "whatsNew3Layout": "Tabs keep their place, grids step around the fold, settings in a new order, and the genre lists of the home page work again.",
+  "@whatsNew3Layout": {
+    "description": "whatsNew3Layout"
+  },
+  "onboardingThemeSystem": "System",
+  "@onboardingThemeSystem": {
+    "description": "onboardingThemeSystem"
   }
 }

@@ -39,6 +39,8 @@ object HomeWidgets {
     const val ACTION_OPEN = "dev.arne5.lightlib.WIDGET_OPEN"
     const val EXTRA_BOOK = "bookId"
     const val EXTRA_LIBRARY = "library"
+    const val EXTRA_READ = "read"
+    const val EXTRA_SHORTCUT = "shortcut"
 
     fun save(context: Context, snapshot: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -55,7 +57,9 @@ object HomeWidgets {
 
     fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
-        for (provider in listOf(ContinueReadingWidget::class.java, ReadingRecapWidget::class.java)) {
+        for (provider in listOf(
+            ContinueReadingWidget::class.java, ReadingRecapWidget::class.java,
+            ShelfWidget::class.java)) {
             val ids = manager.getAppWidgetIds(ComponentName(context, provider))
             if (ids.isEmpty()) continue
             val intent = Intent(context, provider)
@@ -69,18 +73,24 @@ object HomeWidgets {
     fun actionOf(intent: Intent?): Map<String, Any>? {
         if (intent?.action != ACTION_OPEN) return null
         val book = intent.getStringExtra(EXTRA_BOOK)
+        val shortcut = intent.getStringExtra(EXTRA_SHORTCUT)
         return when {
-            !book.isNullOrEmpty() -> mapOf("bookId" to book)
+            !book.isNullOrEmpty() ->
+                mapOf("bookId" to book, "read" to intent.getBooleanExtra(EXTRA_READ, false))
+            !shortcut.isNullOrEmpty() -> mapOf("shortcut" to shortcut)
             intent.getBooleanExtra(EXTRA_LIBRARY, false) -> mapOf("library" to true)
             else -> null
         }
     }
 
-    fun openIntent(context: Context, requestCode: Int, bookId: String?): PendingIntent {
+    /** [read]: the reader at once (the book's page under it). */
+    fun openIntent(
+        context: Context, requestCode: Int, bookId: String?, read: Boolean = false,
+    ): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .setAction(ACTION_OPEN)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (bookId != null) intent.putExtra(EXTRA_BOOK, bookId)
+        if (bookId != null) intent.putExtra(EXTRA_BOOK, bookId).putExtra(EXTRA_READ, read)
         else intent.putExtra(EXTRA_LIBRARY, true)
         return PendingIntent.getActivity(
             context, requestCode, intent,
@@ -272,7 +282,8 @@ class ContinueReadingWidget : AppWidgetProvider() {
         val hero = data?.optJSONObject("hero")
         val labels = data?.optJSONObject("labels")
         views.setOnClickPendingIntent(R.id.widget_root,
-            HomeWidgets.openIntent(context, id * 10, hero?.optString("id")?.ifEmpty { null }))
+            HomeWidgets.openIntent(
+                context, id * 10, hero?.optString("id")?.ifEmpty { null }, read = true))
         if (hero == null) {
             views.setViewVisibility(R.id.book, View.GONE)
             views.setViewVisibility(R.id.empty, View.VISIBLE)
@@ -409,6 +420,88 @@ class ReadingRecapWidget : AppWidgetProvider() {
             views.setImageViewBitmap(R.id.heatmap, HomeWidgets.heatmap(context, list, strip))
         } else {
             views.setViewVisibility(R.id.activity, View.GONE)
+        }
+        return views
+    }
+}
+
+/** "Shelf": up to six covers - the books being read, then the newest -
+ *  each opening its book in the reader. As many as the width holds. */
+class ShelfWidget : AppWidgetProvider() {
+    companion object {
+        val sizes = listOf(
+            SizeF(110f, 80f), SizeF(180f, 110f), SizeF(250f, 110f),
+            SizeF(320f, 110f), SizeF(250f, 180f), SizeF(400f, 180f),
+        )
+        private val slots = listOf(R.id.slot0, R.id.slot1, R.id.slot2, R.id.slot3, R.id.slot4, R.id.slot5)
+        private val covers = listOf(R.id.cover0, R.id.cover1, R.id.cover2, R.id.cover3, R.id.cover4, R.id.cover5)
+        private val captions = listOf(
+            R.id.caption0, R.id.caption1, R.id.caption2, R.id.caption3, R.id.caption4, R.id.caption5)
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        for (id in ids) manager.updateAppWidget(id, render(context, manager, id))
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle
+    ) {
+        manager.updateAppWidget(id, render(context, manager, id))
+    }
+
+    private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
+        val data = HomeWidgets.load(context)
+        val books = data?.optJSONArray("shelf")
+        val height = HomeWidgets.dp(context, 150f).roundToInt()
+        val radius = HomeWidgets.dp(context, 6f)
+        // One bitmap per cover for every size.
+        val bitmaps = (0 until min(books?.length() ?: 0, slots.size)).map {
+            HomeWidgets.cover(context, books?.optJSONObject(it)?.optString("cover"), height, radius)
+        }
+        return responsive(context, manager, id, sizes) { w, h ->
+            build(context, data, id, w, h, bitmaps)
+        }
+    }
+
+    private fun build(
+        context: Context, data: JSONObject?, id: Int, width: Float, height: Float,
+        bitmaps: List<Bitmap?>,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_shelf)
+        val labels = data?.optJSONObject("labels")
+        labels?.optString("shelf")?.takeIf { it.isNotEmpty() }?.let {
+            views.setTextViewText(R.id.shelf_title, it)
+        }
+        views.setOnClickPendingIntent(R.id.widget_root, HomeWidgets.openIntent(context, id * 10 + 9, null))
+        val books = data?.optJSONArray("shelf")
+        val count = books?.length() ?: 0
+        if (count == 0) {
+            views.setViewVisibility(R.id.row, View.GONE)
+            views.setViewVisibility(R.id.empty, View.VISIBLE)
+            views.setTextViewText(R.id.empty, labels?.optString("empty")
+                ?: context.getString(R.string.widget_shelf_description))
+            return views
+        }
+        // A cover about 55 dp wide at least; captions once there is room.
+        val fits = max(1, min(slots.size, ((width - 20f) / 61f).toInt()))
+        val captionsOn = height >= 130f
+        for (i in slots.indices) {
+            val book = if (i < count && i < fits) books!!.optJSONObject(i) else null
+            if (book == null) {
+                views.setViewVisibility(slots[i], if (i < fits) View.INVISIBLE else View.GONE)
+                continue
+            }
+            views.setViewVisibility(slots[i], View.VISIBLE)
+            val bitmap = bitmaps.getOrNull(i)
+            if (bitmap != null) views.setImageViewBitmap(covers[i], bitmap)
+            else views.setImageViewResource(covers[i], R.drawable.widget_cover_placeholder)
+            views.setContentDescription(covers[i], book.optString("title"))
+            val caption = book.optString("progressText").ifEmpty { book.optString("translation") }
+            views.setViewVisibility(captions[i],
+                if (captionsOn && caption.isNotEmpty()) View.VISIBLE else View.GONE)
+            views.setTextViewText(captions[i], caption)
+            views.setOnClickPendingIntent(slots[i],
+                HomeWidgets.openIntent(context, id * 10 + 2 + i, book.optString("id"), read = true))
         }
         return views
     }

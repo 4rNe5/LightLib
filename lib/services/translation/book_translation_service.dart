@@ -25,6 +25,8 @@ import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/database.dart';
 import 'package:openlib/services/epub_package.dart';
 import 'package:openlib/services/files.dart' show getFilePath;
+import 'package:openlib/services/library_organization.dart'
+    show LibraryBook, ReadingStatus, continueReading, nextVolumeOf;
 import 'package:openlib/services/logger.dart';
 import 'package:openlib/services/storage/app_files.dart';
 import 'package:openlib/services/translation/background_translation_notice.dart';
@@ -37,6 +39,7 @@ import 'package:openlib/services/translation/gemini/cloud_translator.dart';
 import 'package:openlib/services/translation/gemini/gemini_api.dart'
     show GeminiError;
 import 'package:openlib/services/translation/translation_engine.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/services/translation/translation_repair.dart';
 import 'package:openlib/services/translation/series_glossary.dart'
     show inVolumeOrder;
@@ -252,6 +255,29 @@ Future<String?> bookLanguage(String path) async {
 /// split exactly as the book reader splits it (so both share one cache).
 /// Books it cannot read fall back to the older reader's parser, whose
 /// null entries need no translation (images, scene breaks).
+/// The library in the order its books will be read, for the translator
+/// to go through: each book being read (read last first) followed by its
+/// next volume, then the books not read yet (newest added first), the
+/// finished ones last.
+@visibleForTesting
+List<LibraryBook> readingOrder(List<LibraryBook> books) {
+  final out = <String, LibraryBook>{};
+  for (final b in continueReading(books)) {
+    out[b.id] ??= b;
+    final next = nextVolumeOf(b, books);
+    if (next != null && next.status != ReadingStatus.completed) {
+      out[next.id] ??= next;
+    }
+  }
+  for (final b in books.reversed) {
+    if (b.status != ReadingStatus.completed) out[b.id] ??= b;
+  }
+  for (final b in books.reversed) {
+    out[b.id] ??= b;
+  }
+  return out.values.toList();
+}
+
 Future<List<String?>> epubParagraphTexts(String path) =>
     _withBook(path, _paragraphTextsOf);
 
@@ -526,8 +552,36 @@ class BookTranslationService extends ChangeNotifier
   /// library is looked at again.
   void forgetBook(String fileName) {
     _progress.remove(fileName);
+    TranslationReadiness.instance.forget(fileName);
     notifyListeners();
     scanSoon();
+  }
+
+  /// [books] in the order they will be read: how far each was read and
+  /// its series, from the library's database.
+  Future<List<MyBook>> _inReadingOrder(List<MyBook> books) async {
+    try {
+      final db = MyLibraryDb.instance;
+      final series = await db.getSeriesForAll();
+      final shelf = <LibraryBook>[];
+      for (final b in books) {
+        final r = await db.readingOf(b.getFileName());
+        shelf.add(LibraryBook(
+          book: b,
+          status: r.completed
+              ? ReadingStatus.completed
+              : r.started
+                  ? ReadingStatus.inProgress
+                  : ReadingStatus.unread,
+          fraction: r.fraction,
+          readAt: r.readAt,
+          series: series[b.id],
+        ));
+      }
+      return [for (final b in readingOrder(shelf)) b.book];
+    } catch (_) {
+      return books;
+    }
   }
 
   /// For tests: a book chosen to go first, and a book's progress.
@@ -623,13 +677,15 @@ class BookTranslationService extends ChangeNotifier
           books = [
             ...chosen,
             if (_enabled)
-              for (final b in books)
+              for (final b in await _inReadingOrder(books))
                 if (b.getFileName() != first) b
           ];
         } else if (!_enabled) {
           // (Only paragraphs to be made again were asked for: the
           // library is not translated on that account.)
           books = [];
+        } else {
+          books = await _inReadingOrder(books);
         }
         final storage =
             (await MyLibraryDb.instance.getPreference('bookStorageDirectory'))
@@ -905,13 +961,15 @@ class BookTranslationService extends ChangeNotifier
           state: state,
         );
       } else {
+        final counted = done();
         _progress[fileName] = BookTranslationProgress(
           fileName: fileName,
           title: title,
-          done: done(),
+          done: counted,
           total: unique.length,
           state: state,
         );
+        TranslationReadiness.instance.note(fileName, counted, unique.length);
       }
       notifyListeners();
     }

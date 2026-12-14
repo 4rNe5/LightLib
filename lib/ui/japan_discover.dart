@@ -23,6 +23,9 @@ import 'package:openlib/state/state.dart'
         japanCategoryProvider,
         japanGenreProvider,
         japanPopularProvider;
+import 'package:openlib/ui/adaptive.dart';
+import 'package:openlib/ui/components/app_nav_bar.dart'
+    show AppNavRail, useNavRail;
 import 'package:openlib/ui/components/error_widget.dart';
 import 'package:openlib/ui/components/motion.dart';
 import 'package:openlib/ui/results_page.dart';
@@ -231,18 +234,33 @@ class BookWalkerGrid extends ConsumerWidget {
       final fresh = _GridAge.of(context);
       Widget shown(int i, Widget child) =>
           fresh ? Appear.staggered(i, child: child) : child;
+      // Unfolded: columns on each side of the fold, none across it. (The
+      // page ends where the tabs' rail begins.)
+      final screen = MediaQuery.sizeOf(context).width;
+      final trailing = useNavRail(context) ? AppNavRail.width : 0.0;
+      final fold = foldColumnsOf(context,
+          left: screen - trailing - constraints.maxWidth + side,
+          width: width,
+          target: 120,
+          gap: _gap);
+      final delegate = fold != null
+          ? FoldGridDelegate(
+              columns: fold,
+              rowExtent: fold.tileWidth / 0.7 + _caption,
+              rowGap: _rowGap)
+          : SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: _gap,
+              mainAxisSpacing: _rowGap,
+              mainAxisExtent: tileHeight,
+            );
       return CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(side, 10, side, 24),
             sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: _gap,
-                mainAxisSpacing: _rowGap,
-                mainAxisExtent: tileHeight,
-              ),
+              gridDelegate: delegate,
               delegate: SliverChildBuilderDelegate(
                 (context, i) => shown(i, _tile(context, ref, i)),
                 childCount: books.length,

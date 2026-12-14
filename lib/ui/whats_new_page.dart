@@ -141,7 +141,11 @@ class _WhatsNewPageState extends ConsumerState<WhatsNewPage>
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  _FeaturesTab(releaseNotes: _releaseNotes ?? ''),
+                  _FeaturesTab(
+                    releaseNotes: _releaseNotes ?? '',
+                    highlights: showsMajorHighlights(
+                        widget.fromVersion, widget.toVersion),
+                  ),
                   _SourcesTab(
                     updated: _instancesUpdated,
                     updating: _updating,
@@ -168,65 +172,84 @@ class _WhatsNewPageState extends ConsumerState<WhatsNewPage>
   }
 }
 
-class _FeaturesTab extends ConsumerWidget {
-  const _FeaturesTab({required this.releaseNotes});
+/// Whether the 3.0 highlights lead the notes: an upgrade from before 3.
+@visibleForTesting
+bool showsMajorHighlights(String fromVersion, String toVersion) {
+  final to = AppBuild.tryParse(toVersion);
+  final from = AppBuild.tryParse(fromVersion);
+  return to != null && to.major >= 3 && (from == null || from.major < 3);
+}
 
-  /// GitHub release description of the running version, '' when it
-  /// could not be fetched (offline, rate-limited) - then the built-in
-  /// notes render instead.
+class _FeaturesTab extends ConsumerWidget {
+  const _FeaturesTab({required this.releaseNotes, required this.highlights});
+
+  /// What was released since the build the reader had, '' when it could
+  /// not be fetched (offline, rate-limited).
   final String releaseNotes;
+
+  /// The 3.0 highlights go first (an upgrade from before 3, or no notes
+  /// to show).
+  final bool highlights;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-
-    // The release description is the single source of truth for what
-    // shipped; the built-in list below only covers the gap when it
-    // cannot be loaded.
-    if (releaseNotes.isNotEmpty) {
-      return Markdown(
-        data: releaseNotes,
-        padding: const EdgeInsets.all(20),
-        styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-          h2: theme.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
-          h3: theme.textTheme.titleSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
-          p: theme.textTheme.bodyMedium
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          listBullet: theme.textTheme.bodyMedium
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          a: TextStyle(color: theme.colorScheme.secondary),
-        ),
-      );
-    }
+    final muted = theme.textTheme.bodyMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final heading =
+        theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold);
+    final showHighlights = highlights || releaseNotes.isEmpty;
 
     final notes = [
-      (Icons.speed_rounded, l10n.whatsNewFeatureSpeed),
-      (Icons.source_rounded, l10n.whatsNewFeatureSourceLabels),
-      (Icons.image_rounded, l10n.whatsNewFeatureCovers),
+      (Icons.collections_bookmark_rounded, l10n.whatsNew3Library),
+      (Icons.translate_rounded, l10n.whatsNew3Readiness),
+      (Icons.auto_fix_high_rounded, l10n.whatsNew3Engines),
+      (Icons.menu_book_rounded, l10n.whatsNew3Reader),
+      (Icons.widgets_rounded, l10n.whatsNew3Widgets),
+      (Icons.notifications_active_rounded, l10n.whatsNew3Live),
+      (Icons.devices_fold_rounded, l10n.whatsNew3Layout),
     ];
 
     return ListView(
+      key: const ValueKey('whatsNewFeatures'),
       padding: const EdgeInsets.all(20),
       children: [
-        for (final (icon, text) in notes)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 22, color: theme.colorScheme.secondary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(text,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant)),
-                ),
-              ],
+        if (showHighlights) ...[
+          Text(l10n.whatsNewHighlights, style: heading),
+          const SizedBox(height: 12),
+          for (final (icon, text) in notes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: 22, color: theme.colorScheme.secondary),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(text, style: muted)),
+                ],
+              ),
+            ),
+        ],
+        if (releaseNotes.isNotEmpty) ...[
+          if (showHighlights) ...[
+            const SizedBox(height: 8),
+            Text(l10n.whatsNewReleaseNotes, style: heading),
+            const SizedBox(height: 8),
+          ],
+          // The release descriptions, as the release page shows them.
+          MarkdownBody(
+            data: releaseNotes,
+            styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+              h2: heading,
+              h3: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+              p: muted,
+              listBullet: muted,
+              a: TextStyle(color: theme.colorScheme.secondary),
             ),
           ),
+        ],
       ],
     );
   }

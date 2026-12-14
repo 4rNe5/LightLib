@@ -11,20 +11,23 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 // Project imports:
 import 'package:file_picker/file_picker.dart';
-import 'package:openlib/services/files.dart' show syncLibraryWithDisk;
+import 'package:openlib/services/files.dart'
+    show getFilePath, syncLibraryWithDisk;
 import 'package:openlib/services/local_book_import.dart';
 import 'package:openlib/services/translation/batch_translation_service.dart';
 import 'package:openlib/services/translation/book_translation_service.dart';
 import 'package:openlib/services/translation/series_glossary.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
+import 'package:openlib/services/sync/sync_service.dart';
 import 'package:openlib/services/library_organization.dart';
 import 'package:openlib/services/platform_utils.dart';
 import 'package:openlib/state/state.dart';
 import 'package:openlib/ui/components/active_downloads_widget.dart';
 import 'package:openlib/ui/components/batch_translation_card.dart';
-import 'package:openlib/ui/components/app_nav_bar.dart' show AppNavRail;
+import 'package:openlib/ui/components/app_nav_bar.dart'
+    show AppNavRail, TabShown;
 import 'package:openlib/ui/components/book_tag_editor.dart';
 import 'package:openlib/ui/components/error_widget.dart';
-import 'package:openlib/ui/components/glossary_sheet.dart';
 import 'package:openlib/services/reading_recap.dart';
 import 'package:openlib/ui/components/library_recap.dart';
 import 'package:openlib/ui/components/library_tiles.dart';
@@ -34,10 +37,15 @@ import 'package:openlib/ui/book_navigation.dart';
 import 'package:openlib/ui/components/book_detail.dart';
 import 'package:openlib/ui/components/motion.dart';
 import 'package:openlib/ui/mybook_page.dart';
+import 'package:openlib/ui/series_page.dart';
 import 'package:openlib/ui/study_page.dart';
 
 class MyLibraryPage extends ConsumerStatefulWidget {
   const MyLibraryPage({super.key});
+
+  /// "Back" is the shelf's own just now (books chosen, a book in the
+  /// pane): the tabs leave it alone.
+  static bool handlesBack = false;
 
   @override
   ConsumerState<MyLibraryPage> createState() => _MyLibraryPageState();
@@ -58,6 +66,10 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
   void initState() {
     super.initState();
     _restoreSortMode();
+    // The filter outlives this page (switching tabs): so does its text.
+    _searchController.text = ref.read(librarySearchQueryProvider);
+    _restoreRecapOpen();
+    _countTranslations();
     // Reading days may have changed since the recap was last built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.invalidate(readingRecapProvider);
@@ -83,6 +95,36 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
     } catch (_) {
       // Not saved yet: default is already in place.
     }
+  }
+
+  Future<void> _restoreRecapOpen() async {
+    try {
+      final stored = await dataBase.getPreference(libraryRecapOpenPref);
+      if (mounted) {
+        ref.read(libraryRecapOpenProvider.notifier).state = stored == 1;
+      }
+    } catch (_) {
+      // Not saved yet: folded.
+    }
+  }
+
+  /// How much of each book is translated, for the pills on the covers:
+  /// what was counted before, then the books never counted.
+  Future<void> _countTranslations() async {
+    if (PlatformUtils.isWeb) return;
+    final readiness = TranslationReadiness.instance;
+    await readiness.load();
+    final books = await ref.read(libraryBooksProvider.future);
+    final paths = <String, String>{};
+    for (final b in books) {
+      if ((b.book.format ?? '').toLowerCase() != 'epub') continue;
+      final file = b.book.getFileName();
+      if (readiness.of(file) != null) continue;
+      final path = await getFilePath(file).catchError((_) => '');
+      if (path.isNotEmpty) paths[file] = path;
+    }
+    if (paths.isEmpty) return;
+    await readiness.countMissing(paths, epubParagraphTexts);
   }
 
   Future<void> _persistSortMode(LibrarySortMode mode) async {
@@ -120,6 +162,9 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
     try {
       // Sync library with disk (remove missing files, add new ones)
       await syncLibraryWithDisk();
+      // Pulled down: the account too, where one is signed in.
+      final sync = SyncService.instance;
+      if (sync.signedIn) await sync.syncByHand();
       BookTranslationService.instance.scanSoon();
       // Invalidate the provider to force UI refresh
       ref.invalidate(myLibraryProvider);
@@ -136,6 +181,17 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
   }
 
   bool _importing = false;
+
+  /// The library kept on the account: brought here when signed in; the
+  /// way to sign in (Settings) otherwise.
+  Future<void> _fromAccount() async {
+    final sync = SyncService.instance;
+    if (!sync.signedIn) {
+      ref.read(selectedIndexProvider.notifier).state = 3;
+      return;
+    }
+    await _refreshLibrary();
+  }
 
   /// Picks EPUB/PDF files from the device and adds them to the library.
   Future<void> _importLocalBooks() async {
@@ -286,6 +342,20 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
         hintText: AppLocalizations.of(context).searchLibraryHint,
         hintStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
         prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _searchController,
+          builder: (context, value, _) => value.text.isEmpty
+              ? const SizedBox.shrink()
+              : IconButton(
+                  key: const ValueKey('librarySearchClear'),
+                  tooltip: AppLocalizations.of(context).clear,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    ref.read(librarySearchQueryProvider.notifier).state = '';
+                  },
+                ),
+        ),
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -345,7 +415,10 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
         );
 
     return SizedBox(
-      height: 44,
+      height: 44 +
+          (MediaQuery.textScalerOf(context).scale(12) - 12)
+              .clamp(0.0, 30.0) *
+              1.6,
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
@@ -611,84 +684,40 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
     );
   }
 
-  /// A series the reader made: its name, and its volumes in one row, in
-  /// order.
-  Widget _buildSeriesRow(BuildContext context, LibrarySeries series) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    const tileWidth = 92.0;
-    return Container(
+  /// A series as one tile: tapped, its page; long-pressed (or tapped
+  /// while choosing), all its volumes chosen or let go together.
+  Widget _seriesTile(LibrarySeries series, {int index = 0}) {
+    final ids = [for (final v in series.volumes) v.id];
+    final tile = LibrarySeriesTile(
       key: ValueKey('librarySeries-${series.name}'),
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 10, 0, 6),
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12, bottom: 10),
-            child: Row(
-              children: [
-                Icon(Icons.collections_bookmark_outlined,
-                    size: 16, color: scheme.primary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(series.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700)),
-                ),
-                Text(l10n.seriesVolumes(series.volumes.length),
-                    style: TextStyle(
-                        fontSize: 12, color: scheme.onSurfaceVariant)),
-                // The series' glossary (its volumes share one): a word
-                // set right there is translated again in every volume.
-                IconButton(
-                  key: ValueKey('seriesGlossary-${series.name}'),
-                  tooltip: l10n.glossaryTitle,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints(minWidth: 36, minHeight: 32),
-                  iconSize: 18,
-                  icon: const Icon(Icons.menu_book_outlined),
-                  onPressed: () => showGlossarySheet(
-                    context,
-                    bookFile: series.volumes.first.book.getFileName(),
-                    series: [
-                      for (final v in series.volumes) v.book.getFileName(),
-                    ],
-                    seriesName: series.name,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: tileWidth * 1.5 + LibraryGridTile.captionHeight,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(right: 12),
-              itemCount: series.volumes.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, i) => SizedBox(
-                  width: tileWidth,
-                  child: _tile(series.volumes[i], index: i)),
-            ),
-          ),
-        ],
-      ),
+      series: series,
+      selected:
+          _selected.isEmpty ? null : ids.every(_selected.contains),
+      onTap: () => _selected.isEmpty
+          ? Navigator.of(context).push(SeriesPage.route(series.name))
+          : _toggleSeries(ids),
+      onLongPress: () => _toggleSeries(ids),
     );
+    final fresh =
+        DateTime.now().difference(_shownAt) < const Duration(milliseconds: 700);
+    return fresh ? Appear.staggered(index, child: tile) : tile;
+  }
+
+  void _toggleSeries(List<String> ids) {
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    setState(() {
+      if (ids.every(_selected.contains)) {
+        _selected.removeAll(ids);
+      } else {
+        _selected.addAll(ids);
+      }
+    });
   }
 
   /// Cover grid: as many columns as fit (three on a phone, two in the
   /// narrow pane beside a book's page), each tile a 2:3 cover plus its
   /// caption.
-  Widget _buildGrid(List<LibraryBook> books) {
+  Widget _buildGrid(List<ShelfItem> items) {
     return SliverLayoutBuilder(builder: (context, constraints) {
       const spacing = 14.0;
       final width = constraints.crossAxisExtent;
@@ -699,11 +728,17 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
           crossAxisCount: columns,
           crossAxisSpacing: spacing,
           mainAxisSpacing: 18,
-          mainAxisExtent: tileWidth * 1.5 + LibraryGridTile.captionHeight,
+          mainAxisExtent:
+              tileWidth * 1.5 + LibraryGridTile.captionHeightOf(context),
         ),
         delegate: SliverChildBuilderDelegate(
-          (context, index) => _tile(books[index], index: index),
-          childCount: books.length,
+          (context, index) {
+            final item = items[index];
+            return item.series != null
+                ? _seriesTile(item.series!, index: index)
+                : _tile(item.book!, index: index);
+          },
+          childCount: items.length,
         ),
       );
     });
@@ -825,18 +860,12 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                 ref.watch(libraryStatusFilterProvider) != null ||
                 ref.watch(libraryGenreFilterProvider) != null ||
                 ref.watch(librarySearchQueryProvider).trim().isNotEmpty;
-        // The series the reader made, each in a row of its own; the grid
-        // under them has the books that are in none. While something is
-        // being looked for, every book that matches is in the grid.
-        final series = anyFilterActive
-            ? const <LibrarySeries>[]
-            : librarySeries(organized);
-        final loose = series.isEmpty
-            ? organized
-            : [
-                for (final b in organized)
-                  if (b.series == null || b.series!.isEmpty) b,
-              ];
+        // A series the reader made stands on the shelf as one tile, where
+        // its first volume would. While something is being looked for,
+        // every book that matches is there on its own.
+        final items = anyFilterActive
+            ? [for (final b in organized) ShelfItem.book(b)]
+            : shelfItems(organized);
         _selected.removeWhere((id) => !data.any((b) => b.id == id));
         if (data.isNotEmpty) {
           final l10n = AppLocalizations.of(context);
@@ -880,19 +909,14 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                                 ? null
                                 : _continueBook,
                           ),
-                          const LibraryRecapSection(),
+                          // (Folded at first: the books come first.)
+                          const LibraryRecapSection(collapsible: true),
                         ],
-                        if (series.isNotEmpty) ...[
-                          _sectionTitle(context, l10n.seriesSection,
-                              trailing: '${series.length}'),
-                          for (final s in series) _buildSeriesRow(context, s),
-                        ],
-                        if (loose.isNotEmpty || series.isEmpty)
-                          _sectionTitle(
-                            context,
-                            l10n.libraryAllBooks,
-                            trailing: '${loose.length}',
-                          ),
+                        _sectionTitle(
+                          context,
+                          l10n.libraryAllBooks,
+                          trailing: '${organized.length}',
+                        ),
                       ]),
                     ),
                   ),
@@ -914,7 +938,7 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                       // (Room for the bar of the chosen books.)
                       padding: EdgeInsets.fromLTRB(16, 0, wide ? 6 : 16,
                           _selected.isEmpty ? 24 : 96),
-                      sliver: _buildGrid(loose),
+                      sliver: _buildGrid(items),
                     ),
                   // Add scroll-to-refresh hint for desktop
                   if (PlatformUtils.isDesktop)
@@ -951,9 +975,13 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                 child: _buildSelectionBar(context, data),
               ),
           ]);
+          final backHere = TabShown.of(context) &&
+              (_selected.isNotEmpty || (wide && shown != null));
+          MyLibraryPage.handlesBack = backHere;
           return PopScope(
-            // Back leaves the choosing first, then the book in the pane.
-            canPop: _selected.isEmpty && !(wide && shown != null),
+            // Back leaves the choosing first, then the book in the pane
+            // (only while this tab is the one shown).
+            canPop: !backHere,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
               if (_selected.isNotEmpty) {
@@ -1043,14 +1071,37 @@ class _MyLibraryPageState extends ConsumerState<MyLibraryPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    // Three ways in: find a book, bring the files there
+                    // are, or the library kept on the account.
                     Center(
                       child: FilledButton.icon(
+                        key: const ValueKey('libraryEmptySearch'),
+                        onPressed: () => ref
+                            .read(selectedIndexProvider.notifier)
+                            .state = 1,
+                        icon: const Icon(Icons.search_rounded),
+                        label: Text(AppLocalizations.of(context).libraryEmptyFind),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: FilledButton.tonalIcon(
                         key: const ValueKey('importLocalBooksEmpty'),
                         onPressed: _importing ? null : _importLocalBooks,
                         icon: const Icon(Icons.file_open_outlined),
                         label: Text(AppLocalizations.of(context).importBooks),
                       ),
-                    )
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: TextButton.icon(
+                        key: const ValueKey('libraryEmptyAccount'),
+                        onPressed: _isRefreshing ? null : _fromAccount,
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: Text(
+                            AppLocalizations.of(context).libraryEmptyAccount),
+                      ),
+                    ),
                   ],
                 ),
               ),

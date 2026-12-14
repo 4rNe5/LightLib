@@ -100,6 +100,46 @@ void main() {
     expect(books.single.cover, 'https://rimg.bookwalker.jp/1140/e.jpg');
   });
 
+  test('the card layout (December 2026) reads the same: genre pages', () {
+    // Cut down from a genre page (qtag=146): the cover is loaded lazily,
+    // the author line says who wrote it.
+    const page = '''
+<div class="t-c-grid-shelf --list --pc">
+<div class="t-c-grid-shelf__item js-list-item"><article class="t-c-tile-card --series">
+ <div class="t-c-tile-card__main">
+  <div class="t-c-book-cover-general"><ul class="t-c-book-cover-general__labels">
+   <li class="t-c-book-cover-general__label --coin-up"><img src="https://yc.bookwalker.jp/bws/assets/label_coin_up1.svg" alt="コインアップ"></li></ul>
+   <div class="t-c-book-cover-general__thumbnail"><figure class="t-o-thumbnail">
+    <img class="t-o-thumbnail__img js-lazy-load" src="https://yc.bookwalker.jp/bws/assets/img_loading_dummy.png"
+         alt="ダンジョンに出会いを求めるのは間違っているだろうか"
+         data-lazy-src="https://rimg.bookwalker.jp/913411/a.jpg"></figure></div></div>
+  <ul class="t-c-tile-card__labels"><li class="t-o-genre-label --light_novels">ラノベ</li></ul>
+  <h3 class="t-o-heading-book-title --heading3"><a href="https://bookwalker.jp/de6f6c4ee0/"
+     class="t-o-heading-book-title__link --12">「ダンジョンに出会いを求めるのは間違っているだろうか」シリーズ</a></h3>
+  <p class="t-c-tile-card__info --author">著：大森藤ノ 他</p>
+  <p class="t-c-tile-card__info --label">ＧＡ文庫</p>
+ </div></article></div>
+<div class="t-c-grid-shelf__item js-list-item"><article class="t-c-tile-card --series">
+ <div class="t-c-tile-card__main">
+  <div class="t-c-book-cover-general"><div class="t-c-book-cover-general__thumbnail"><figure class="t-o-thumbnail">
+    <img class="t-o-thumbnail__img js-lazy-load _loaded" src="https://rimg.bookwalker.jp/16105/b.jpg"
+         data-lazy-src="https://rimg.bookwalker.jp/16105/b.jpg"></figure></div></div>
+  <h3 class="t-o-heading-book-title --heading3"><a href="https://bookwalker.jp/de6f258c6f/"
+     class="t-o-heading-book-title__link --12">スレイヤーズすぺしゃる（富士見ファンタジア文庫）</a></h3>
+  <p class="t-c-tile-card__info --author">著：神坂一 他</p>
+ </div></article></div>
+</div>''';
+    final books = parseBookWalkerSearch(page);
+    expect([for (final b in books) b.searchQuery],
+        ['ダンジョンに出会いを求めるのは間違っているだろうか', 'スレイヤーズすぺしゃる']);
+    expect([for (final b in books) b.cover], [
+      'https://rimg.bookwalker.jp/913411/a.jpg',
+      'https://rimg.bookwalker.jp/16105/b.jpg',
+    ]);
+    expect(books.first.author, '大森藤ノ 他');
+    expect(books.first.url, 'https://bookwalker.jp/de6f6c4ee0/');
+  });
+
   test('a bot check (202, empty) is cleared in the browser, then always',
       () async {
     final dio = Dio()..httpClientAdapter = _Answer(202, '');

@@ -50,6 +50,31 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lightlib/live_updates")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "show" -> {
+                        LiveUpdates.show(
+                            applicationContext,
+                            id = call.argument<Int>("id") ?: 0,
+                            channelName = call.argument<String>("channelName") ?: "Progress",
+                            title = call.argument<String>("title") ?: "",
+                            text = call.argument<String>("text") ?: "",
+                            shortText = call.argument<String>("shortText"),
+                            progress = call.argument<Int>("progress") ?: 0,
+                            max = call.argument<Int>("max") ?: 0,
+                            icon = call.argument<String>("icon") ?: "ic_stat_download",
+                        )
+                        result.success(null)
+                    }
+                    "cancel" -> {
+                        LiveUpdates.cancel(applicationContext, call.argument<Int>("id") ?: 0)
+                        result.success(null)
+                    }
+                    "canPromote" -> result.success(LiveUpdates.canPromote(applicationContext))
+                    else -> result.notImplemented()
+                }
+            }
         val main = Handler(Looper.getMainLooper())
         BackgroundTranslationService.listener = { event ->
             main.post { this.channel?.invokeMethod(event, null) }

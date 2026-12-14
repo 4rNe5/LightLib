@@ -17,7 +17,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 // Project imports:
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/database.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/state/state.dart' show libraryBooksProvider;
+import 'package:openlib/ui/components/library_recap.dart'
+    show libraryRecapOpenPref;
 import 'package:openlib/ui/mylibrary_page.dart';
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -57,6 +60,8 @@ void main() {
     databaseFactory = databaseFactoryFfi;
     PathProviderPlatform.instance = _FakePathProvider();
   });
+  // (Nothing counted from book files, nothing saved after.)
+  setUp(() => TranslationReadiness.instance.debugSet({}));
 
   testWidgets('library shows header, bento and grid; long-press sets genre',
       (tester) async {
@@ -72,6 +77,7 @@ void main() {
       ]) {
         await database.delete(t);
       }
+      await db.savePreference(libraryRecapOpenPref, 0);
       await db.insert(_book('a', 'First Book'));
       await db.insert(_book('b', 'Second Book'));
       await db.insert(_book('c', 'A third book with a very long title'));
@@ -108,7 +114,11 @@ void main() {
     expect(find.text('3 books'), findsOneWidget);
     expect(find.byKey(const ValueKey('libraryBento')), findsOneWidget);
     expect(find.text('Continue reading'), findsOneWidget);
+    // The reading record is folded on a phone: the books come first.
     expect(find.byKey(const ValueKey('libraryRecap')), findsOneWidget);
+    expect(find.byKey(const ValueKey('recapMilestone')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('libraryRecapToggle')));
+    await tester.pump();
     expect(find.byKey(const ValueKey('recapMilestone')), findsOneWidget);
     expect(find.byKey(const ValueKey('recapStreak')), findsOneWidget);
     for (final id in ['a', 'b', 'c']) {
@@ -154,8 +164,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
-      'books chosen by a long press become a series: one row for '
-      'its volumes, in order, and out of the grid', (tester) async {
+      'books chosen by a long press become a series: one tile for '
+      'its volumes on the shelf, its page with them in order', (tester) async {
     final db = MyLibraryDb.instance;
     await tester.runAsync(() async {
       final database = await db.database;
@@ -223,46 +233,43 @@ void main() {
             .text,
         'A Tale');
     await tester.tap(find.byKey(const ValueKey('seriesNameSave')));
-    await settle(until: () => find.text('Series').evaluate().isNotEmpty);
+    const tile = ValueKey('librarySeries-A Tale');
+    await settle(until: () => find.byKey(tile).evaluate().isNotEmpty);
 
     expect(await tester.runAsync(db.getSeriesForAll),
         {'v1': 'A Tale', 'v2': 'A Tale'});
     expect(find.byKey(const ValueKey('librarySelectionBar')), findsNothing);
-    expect(find.text('Series'), findsOneWidget);
-    final row = find.byKey(const ValueKey('librarySeries-A Tale'));
-    // The series' glossary, without opening a volume.
-    expect(
-        find.descendant(
-            of: row,
-            matching: find.byKey(const ValueKey('seriesGlossary-A Tale'))),
+    // One tile for the series, the other book beside it; the volumes
+    // are not on the shelf on their own.
+    expect(find.byKey(tile), findsOneWidget);
+    expect(find.descendant(of: find.byKey(tile), matching: find.text('2 volumes')),
         findsOneWidget);
-    expect(row, findsOneWidget);
-    expect(find.descendant(of: row, matching: find.text('2 volumes')),
-        findsOneWidget);
-    // Volume 1 before volume 2, whatever order they were added in.
-    final first = find.descendant(
-        of: row, matching: find.byKey(const ValueKey('libraryBook-v1')));
-    final second = find.descendant(
-        of: row, matching: find.byKey(const ValueKey('libraryBook-v2')));
-    expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(second).dx));
-    // Each book once: the series' in its row, the other in the grid.
-    expect(find.byKey(const ValueKey('libraryBook-v1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('libraryBook-v1')), findsNothing);
     expect(find.byKey(const ValueKey('libraryBook-x')), findsOneWidget);
-    expect(
-        find.descendant(
-            of: row, matching: find.byKey(const ValueKey('libraryBook-x'))),
-        findsNothing);
 
-    // Taken out again: back in the grid, and the row is gone with its
-    // last... two volumes.
-    await tester.longPress(first);
+    // Its page: the glossary without opening a volume, volume 1 before
+    // volume 2 whatever order they were added in.
+    await tester.tap(find.byKey(tile));
     await tester.pump();
-    await tester.tap(second);
+    await tester.pump(const Duration(milliseconds: 600));
+    await settle(
+        until: () =>
+            find.byKey(const ValueKey('seriesPage-A Tale')).evaluate().isNotEmpty);
+    expect(find.byKey(const ValueKey('seriesGlossary-A Tale')), findsOneWidget);
+    expect(find.byKey(const ValueKey('seriesContinue')), findsOneWidget);
+    final first = find.byKey(const ValueKey('libraryBook-v1'));
+    final second = find.byKey(const ValueKey('libraryBook-v2'));
+    expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(second).dx));
+
+    // Undone from its page: back on the shelf, each book on its own.
+    await tester.tap(find.byKey(const ValueKey('seriesMenu')));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('seriesUngroup')));
-    await settle(until: () => find.text('Series').evaluate().isEmpty);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('seriesDissolve')));
+    await settle(until: () => find.byKey(tile).evaluate().isEmpty &&
+        find.byKey(const ValueKey('seriesPage-A Tale')).evaluate().isEmpty);
     expect(await tester.runAsync(db.getSeriesForAll), isEmpty);
-    expect(find.text('Series'), findsNothing);
+    expect(find.byKey(tile), findsNothing);
     expect(find.byKey(const ValueKey('libraryBook-v1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

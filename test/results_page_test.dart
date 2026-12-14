@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
 import 'package:openlib/services/annas_archieve.dart';
+import 'package:openlib/services/database.dart' show MyBook;
+import 'package:openlib/services/library_organization.dart' show LibraryBook;
 import 'package:openlib/services/search_manager.dart' show SearchProviderId;
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/state/state.dart';
@@ -329,5 +331,22 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('paginationError')), findsNothing);
+  });
+
+  test('the volumes the library has, by series', () {
+    LibraryBook b(String title) => LibraryBook(
+        book: MyBook(
+            id: title,
+            title: title,
+            author: null,
+            thumbnail: null,
+            link: '',
+            publisher: null,
+            info: null,
+            format: 'epub',
+            description: null));
+    final owned = ownedVolumes([b('転生したらスライムだった件 1'), b('転生したらスライムだった件 3'), b('Alone')]);
+    expect(owned.length, 1);
+    expect(owned.values.single, {1.0, 3.0});
   });
 }

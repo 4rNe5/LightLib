@@ -1072,10 +1072,10 @@ abstract class AppLocalizations {
   /// **'Welcome to LightLib'**
   String get welcomeTitle;
 
-  /// Onboarding welcome body
+  /// welcomeSubtitle
   ///
   /// In en, this message translates to:
-  /// **'Your personal gateway to a world of knowledge. Let\'s get you set up.'**
+  /// **'Japanese light novels as they were written, with a translation beside them. A few choices first.'**
   String get welcomeSubtitle;
 
   /// Onboarding storage page heading
@@ -5099,6 +5099,372 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reach the Batch API. Retrying.'**
   String get batchApiError;
+
+  /// translationReadyDone
+  ///
+  /// In en, this message translates to:
+  /// **'Translated'**
+  String get translationReadyDone;
+
+  /// translationReadyPercent
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% translated'**
+  String translationReadyPercent(int percent);
+
+  /// seriesTileCount
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} read'**
+  String seriesTileCount(int done, int total);
+
+  /// seriesTileNext
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} · next {volume}'**
+  String seriesTileNext(int done, int total, String volume);
+
+  /// seriesTranslationSummary
+  ///
+  /// In en, this message translates to:
+  /// **'Translated: {done} of {total} volumes, {going} under way'**
+  String seriesTranslationSummary(int done, int total, int going);
+
+  /// seriesMissing
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the library: vol. {volumes}'**
+  String seriesMissing(String volumes);
+
+  /// seriesContinueWith
+  ///
+  /// In en, this message translates to:
+  /// **'Read {volume}'**
+  String seriesContinueWith(String volume);
+
+  /// clear
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// recapStreakDays
+  ///
+  /// In en, this message translates to:
+  /// **'{count}-day streak'**
+  String recapStreakDays(int count);
+
+  /// libraryEmptyFind
+  ///
+  /// In en, this message translates to:
+  /// **'Find books'**
+  String get libraryEmptyFind;
+
+  /// libraryEmptyAccount
+  ///
+  /// In en, this message translates to:
+  /// **'Bring my library from the account'**
+  String get libraryEmptyAccount;
+
+  /// translationTranslatingAhead
+  ///
+  /// In en, this message translates to:
+  /// **'Translating · {count} left · next {ahead} paragraphs ready'**
+  String translationTranslatingAhead(int count, int ahead);
+
+  /// paragraphMenu
+  ///
+  /// In en, this message translates to:
+  /// **'Paragraph'**
+  String get paragraphMenu;
+
+  /// paragraphOriginal
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get paragraphOriginal;
+
+  /// paragraphTranslation
+  ///
+  /// In en, this message translates to:
+  /// **'Translation'**
+  String get paragraphTranslation;
+
+  /// paragraphRetranslate
+  ///
+  /// In en, this message translates to:
+  /// **'Translate again'**
+  String get paragraphRetranslate;
+
+  /// paragraphFixName
+  ///
+  /// In en, this message translates to:
+  /// **'Fix a name in the glossary'**
+  String get paragraphFixName;
+
+  /// paragraphCopyOriginal
+  ///
+  /// In en, this message translates to:
+  /// **'Copy original'**
+  String get paragraphCopyOriginal;
+
+  /// paragraphRetranslating
+  ///
+  /// In en, this message translates to:
+  /// **'This paragraph is being translated again'**
+  String get paragraphRetranslating;
+
+  /// readerOtherDeviceTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Read further on another device'**
+  String get readerOtherDeviceTitle;
+
+  /// readerOtherDeviceBody
+  ///
+  /// In en, this message translates to:
+  /// **'This book was read to {percent}% on another device. Go there?'**
+  String readerOtherDeviceBody(int percent);
+
+  /// readerOtherDeviceStay
+  ///
+  /// In en, this message translates to:
+  /// **'Stay here'**
+  String get readerOtherDeviceStay;
+
+  /// readerOtherDeviceGo
+  ///
+  /// In en, this message translates to:
+  /// **'Go to {percent}%'**
+  String readerOtherDeviceGo(int percent);
+
+  /// readerNextVolume
+  ///
+  /// In en, this message translates to:
+  /// **'Next volume'**
+  String get readerNextVolume;
+
+  /// readerNextVolumeRead
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get readerNextVolumeRead;
+
+  /// widgetShelfTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf'**
+  String get widgetShelfTitle;
+
+  /// estimateNothingLeft
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is translated already'**
+  String get estimateNothingLeft;
+
+  /// estimateDevice
+  ///
+  /// In en, this message translates to:
+  /// **'{paragraphs} paragraphs left · on this phone'**
+  String estimateDevice(int paragraphs);
+
+  /// estimateCloud
+  ///
+  /// In en, this message translates to:
+  /// **'{paragraphs} paragraphs left · about {requests} requests'**
+  String estimateCloud(int paragraphs, int requests);
+
+  /// estimateGeminiFree
+  ///
+  /// In en, this message translates to:
+  /// **'{paragraphs} paragraphs left · about {requests} requests · {days} day(s) of the free quota'**
+  String estimateGeminiFree(int paragraphs, int requests, int days);
+
+  /// estimateClaude
+  ///
+  /// In en, this message translates to:
+  /// **'{paragraphs} paragraphs left · about {requests} requests · about {cost}'**
+  String estimateClaude(int paragraphs, int requests, String cost);
+
+  /// seriesMissingNext
+  ///
+  /// In en, this message translates to:
+  /// **'{count} not in the library · open {volume}'**
+  String seriesMissingNext(int count, String volume);
+
+  /// liveDownloadsTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading books'**
+  String get liveDownloadsTitle;
+
+  /// liveDownloadsText
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} books · {percent}%'**
+  String liveDownloadsText(int done, int total, int percent);
+
+  /// liveDownloadsChannel
+  ///
+  /// In en, this message translates to:
+  /// **'Download progress'**
+  String get liveDownloadsChannel;
+
+  /// liveBatchTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Claude batch translation'**
+  String get liveBatchTitle;
+
+  /// liveBatchText
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{books} books done · {percent}%'**
+  String liveBatchText(int done, int books, int percent);
+
+  /// liveBatchChannel
+  ///
+  /// In en, this message translates to:
+  /// **'Batch translation progress'**
+  String get liveBatchChannel;
+
+  /// onboardingFeatureTranslate
+  ///
+  /// In en, this message translates to:
+  /// **'Whole books translated ahead - on the phone, with Gemini or with Claude'**
+  String get onboardingFeatureTranslate;
+
+  /// onboardingFeatureSync
+  ///
+  /// In en, this message translates to:
+  /// **'Your library, places and translations on every device and the web'**
+  String get onboardingFeatureSync;
+
+  /// onboardingFeatureSeries
+  ///
+  /// In en, this message translates to:
+  /// **'Series kept together, read on into the next volume'**
+  String get onboardingFeatureSeries;
+
+  /// onboardingBack
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get onboardingBack;
+
+  /// onboardingSkip
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get onboardingSkip;
+
+  /// onboardingAccountTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Your account'**
+  String get onboardingAccountTitle;
+
+  /// onboardingAccountBody
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in, this phone takes the library, places, translations and API keys your other devices have. You can also do it later in Settings → Sync.'**
+  String get onboardingAccountBody;
+
+  /// onboardingEngineTitle
+  ///
+  /// In en, this message translates to:
+  /// **'What translates?'**
+  String get onboardingEngineTitle;
+
+  /// onboardingEngineBody
+  ///
+  /// In en, this message translates to:
+  /// **'You can change it any time in Settings → Translation. Signed in, a key you set elsewhere may already be here.'**
+  String get onboardingEngineBody;
+
+  /// onboardingEngineDeviceNote
+  ///
+  /// In en, this message translates to:
+  /// **'Translating on the phone needs its model first (a few GB).'**
+  String get onboardingEngineDeviceNote;
+
+  /// onboardingEngineDeviceGet
+  ///
+  /// In en, this message translates to:
+  /// **'Get the model'**
+  String get onboardingEngineDeviceGet;
+
+  /// onboardingNotifyTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications and updates'**
+  String get onboardingNotifyTitle;
+
+  /// onboardingNotifyBody
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads, sync and whole-book translations, while they run and when they end.'**
+  String get onboardingNotifyBody;
+
+  /// whatsNewHighlights
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights'**
+  String get whatsNewHighlights;
+
+  /// whatsNewReleaseNotes
+  ///
+  /// In en, this message translates to:
+  /// **'Release notes'**
+  String get whatsNewReleaseNotes;
+
+  /// whatsNew3Library
+  ///
+  /// In en, this message translates to:
+  /// **'Library: a series is one tile - its page has where you are, the volumes you lack and how far it is translated.'**
+  String get whatsNew3Library;
+
+  /// whatsNew3Readiness
+  ///
+  /// In en, this message translates to:
+  /// **'Translation: each book shows how much is translated, the book you read next goes first, and the card says what is left and what it costs.'**
+  String get whatsNew3Readiness;
+
+  /// whatsNew3Engines
+  ///
+  /// In en, this message translates to:
+  /// **'Claude whole books in batches at half the price; names kept one way across a series.'**
+  String get whatsNew3Engines;
+
+  /// whatsNew3Reader
+  ///
+  /// In en, this message translates to:
+  /// **'Reading: the next volume from the last page, a menu per paragraph (translate again, fix a name, copy), and a question when another device read further.'**
+  String get whatsNew3Reader;
+
+  /// whatsNew3Widgets
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets: a shelf of the books you are reading; a tap opens the book itself. Hold the app icon for shortcuts.'**
+  String get whatsNew3Widgets;
+
+  /// whatsNew3Live
+  ///
+  /// In en, this message translates to:
+  /// **'Live Updates (Android 16): downloads and batch translations on the lock screen and status bar.'**
+  String get whatsNew3Live;
+
+  /// whatsNew3Layout
+  ///
+  /// In en, this message translates to:
+  /// **'Tabs keep their place, grids step around the fold, settings in a new order, and the genre lists of the home page work again.'**
+  String get whatsNew3Layout;
+
+  /// onboardingThemeSystem
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get onboardingThemeSystem;
 }
 
 class _AppLocalizationsDelegate

@@ -102,6 +102,8 @@ table { max-width: 100%; }
 p { display: block; }
 
 .ll-translated { font-family: inherit; }
+/* a paragraph whose translation is on its way: shown, a step back */
+.ll-waiting { opacity: .55; transition: opacity .3s; }
 /* study: the translation under the original, hidden until tapped */
 .ll-bi {
     display: block;

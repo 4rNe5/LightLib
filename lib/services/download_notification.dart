@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 // Project imports:
+import 'package:openlib/services/live_updates.dart';
 import 'package:openlib/services/platform_utils.dart';
 
 /// Minimum whole-percent change before the notification re-posts.
@@ -63,7 +64,7 @@ class DownloadNotificationService {
     // Only initialize notifications on Android (desktop support is limited)
     if (Platform.isAndroid) {
       const AndroidInitializationSettings androidSettings =
-          AndroidInitializationSettings('@mipmap/launcher_icon');
+          AndroidInitializationSettings('@drawable/ic_stat_download');
 
       const InitializationSettings initSettings =
           InitializationSettings(android: androidSettings);
@@ -89,6 +90,11 @@ class DownloadNotificationService {
   }) async {
     // Only show notifications on Android (desktop notification support is limited)
     if (!_initialized || !Platform.isAndroid) return;
+    // Android 16 with Live Updates allowed: the downloads' progress is one
+    // Live Update (LiveUpdates); each book's own still says how it ended.
+    if (progress >= 0 && progress < 100 && LiveUpdates.instance.promoting) {
+      return;
+    }
 
     AndroidNotificationDetails androidDetails;
 
@@ -110,7 +116,7 @@ class DownloadNotificationService {
         // times per book; onlyAlertOnce keeps each update silent and
         // instant instead of re-alerting.
         onlyAlertOnce: true,
-        icon: '@mipmap/launcher_icon',
+        icon: '@drawable/ic_stat_download',
         styleInformation: BigTextStyleInformation(
           body ?? '',
           contentTitle: title,
@@ -127,7 +133,7 @@ class DownloadNotificationService {
         autoCancel: true,
         playSound: progress == -1,
         enableVibration: false,
-        icon: '@mipmap/launcher_icon',
+        icon: '@drawable/ic_stat_download',
         styleInformation: BigTextStyleInformation(
           body ?? '',
           contentTitle: title,

@@ -11,31 +11,63 @@ import 'package:intl/intl.dart';
 // Project imports:
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/library_organization.dart';
+import 'package:openlib/services/database.dart';
 import 'package:openlib/services/reading_recap.dart';
+import 'package:openlib/ui/components/motion.dart';
 import 'package:openlib/ui/components/library_tiles.dart'
     show genreIcon, genreLabel;
 
+/// Whether the record is open on a phone's shelf (folded by default: the
+/// books come first). Kept as [libraryRecapOpenPref].
+final libraryRecapOpenProvider = StateProvider<bool>((ref) => false);
+const libraryRecapOpenPref = 'libraryRecapOpen';
+
 /// Loads the recap and lays it out; nothing while loading or on error.
 class LibraryRecapSection extends ConsumerWidget {
-  const LibraryRecapSection({super.key, this.narrow = false});
+  const LibraryRecapSection(
+      {super.key, this.narrow = false, this.collapsible = false});
 
   /// In a narrow column (the pane beside the shelf): see
   /// [LibraryRecapBento.narrow].
   final bool narrow;
 
+  /// A phone's shelf: the title alone until it is tapped open
+  /// ([libraryRecapOpenProvider]).
+  final bool collapsible;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recap = ref.watch(readingRecapProvider).valueOrNull;
     if (recap == null || recap.total == 0) return const SizedBox.shrink();
-    return LibraryRecapBento(recap: recap, narrow: narrow);
+    if (!collapsible) return LibraryRecapBento(recap: recap, narrow: narrow);
+    final open = ref.watch(libraryRecapOpenProvider);
+    void toggle() {
+      ref.read(libraryRecapOpenProvider.notifier).state = !open;
+      MyLibraryDb.instance
+          .savePreference(libraryRecapOpenPref, open ? 0 : 1)
+          .catchError((_) {});
+    }
+
+    return LibraryRecapBento(
+        recap: recap, narrow: narrow, open: open, onToggle: toggle);
   }
 }
 
 class LibraryRecapBento extends StatelessWidget {
   const LibraryRecapBento(
-      {super.key, required this.recap, this.narrow = false});
+      {super.key,
+      required this.recap,
+      this.narrow = false,
+      this.open = true,
+      this.onToggle});
 
   final ReadingRecap recap;
+
+  /// Folded: the title row alone, with what to unfold it by.
+  final bool open;
+
+  /// Given: the title row folds and unfolds the record.
+  final VoidCallback? onToggle;
 
   /// A column under 300 dp wide: cards as wide as the column or half of
   /// it, on the same two columns as what stands over them - not the
@@ -50,20 +82,64 @@ class LibraryRecapBento extends StatelessWidget {
       key: const ValueKey('libraryRecap'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-          child: Text(l10n.recapTitle,
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface)),
-        ),
+        if (onToggle == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+            child: Text(l10n.recapTitle,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface)),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: InkWell(
+              key: const ValueKey('libraryRecapToggle'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(l10n.recapTitle,
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: scheme.onSurface)),
+                    ),
+                    // (Folded: the streak, the one number worth a glance.)
+                    if (!open && recap.currentStreak > 0)
+                      Text(l10n.recapStreakDays(recap.currentStreak),
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.primary)),
+                    AnimatedRotation(
+                      turns: open ? 0.5 : 0,
+                      duration: AppMotion.reduced(context)
+                          ? Duration.zero
+                          : AppMotion.standard,
+                      child: Icon(Icons.expand_more,
+                          color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (open)
         LayoutBuilder(builder: (context, constraints) {
           const gap = 10.0;
           final unit = (constraints.maxWidth - 2 * gap) / 3;
+          // Cards hold text: at a larger text size they grow with it
+          // (fixed heights cut their last lines off at 1.3x).
+          final grow =
+              (MediaQuery.textScalerOf(context).scale(10) / 10).clamp(1.0, 1.8);
           // (124: what the checkpoints' card needs in the narrow pane
           // beside the shelf.)
-          final rowHeight = (unit * 1.12).clamp(124.0, 156.0);
+          final rowHeight = (unit * 1.12).clamp(124.0, 156.0) * grow;
           Widget row(Widget wide, Widget narrow) => SizedBox(
                 height: rowHeight,
                 child: Row(
@@ -79,10 +155,11 @@ class LibraryRecapBento extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(height: 124, child: _MilestoneCard(recap: recap)),
+                SizedBox(
+                    height: 124 * grow, child: _MilestoneCard(recap: recap)),
                 const SizedBox(height: gap),
                 SizedBox(
-                  height: 112,
+                  height: 112 * grow,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -93,7 +170,8 @@ class LibraryRecapBento extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: gap),
-                SizedBox(height: 116, child: _ActivityCard(recap: recap)),
+                SizedBox(
+                    height: 116 * grow, child: _ActivityCard(recap: recap)),
                 if (recap.genres.isNotEmpty) ...[
                   const SizedBox(height: gap),
                   _GenreMixCard(recap: recap),

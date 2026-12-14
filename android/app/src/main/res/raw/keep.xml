@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icons named only from Dart (notifications): resource shrinking cannot
+     see those names, so they are kept here. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_download,@drawable/ic_stat_sync,@drawable/ic_stat_translate" />

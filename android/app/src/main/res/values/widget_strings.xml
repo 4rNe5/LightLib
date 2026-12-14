@@ -6,4 +6,9 @@
     <string name="widget_recap_description">Checkpoints, your streak and four weeks of reading</string>
     <string name="widget_preview_title">The book you are reading</string>
     <string name="widget_preview_author">Author</string>
+    <string name="widget_shelf_name">Shelf</string>
+    <string name="widget_shelf_description">The books you are reading and the newest, a tap opens one</string>
+    <string name="shortcut_continue">Continue reading</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_words">Word book</string>
 </resources>

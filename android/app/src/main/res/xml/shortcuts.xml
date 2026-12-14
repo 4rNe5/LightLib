@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's long press: straight into the book read last, search,
+     the word book (lib/services/home_widgets.dart WidgetAction.shortcut). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="continue"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_continue"
+        android:shortcutShortLabel="@string/shortcut_continue">
+        <intent
+            android:action="dev.arne5.lightlib.WIDGET_OPEN"
+            android:targetPackage="dev.arne5.lightlib"
+            android:targetClass="dev.arne5.lightlib.MainActivity">
+            <extra android:name="shortcut" android:value="continue" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="dev.arne5.lightlib.WIDGET_OPEN"
+            android:targetPackage="dev.arne5.lightlib"
+            android:targetClass="dev.arne5.lightlib.MainActivity">
+            <extra android:name="shortcut" android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="words"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_words"
+        android:shortcutShortLabel="@string/shortcut_words">
+        <intent
+            android:action="dev.arne5.lightlib.WIDGET_OPEN"
+            android:targetPackage="dev.arne5.lightlib"
+            android:targetClass="dev.arne5.lightlib.MainActivity">
+            <extra android:name="shortcut" android:value="words" />
+        </intent>
+    </shortcut>
+</shortcuts>

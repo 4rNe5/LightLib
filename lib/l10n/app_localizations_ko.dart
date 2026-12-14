@@ -523,7 +523,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeTitle => 'LightLib에 오신 것을 환영합니다';
 
   @override
-  String get welcomeSubtitle => '지식의 세계로 가는 나만의 입구입니다. 먼저 설정을 해 볼게요.';
+  String get welcomeSubtitle =>
+      '일본 라이트노벨을 원문 그대로, 번역과 함께 읽어요. 몇 가지만 정하고 시작할게요.';
 
   @override
   String get whereToStoreBooks => '책을 어디에 저장할까요?';
@@ -2831,4 +2832,231 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get batchApiError => 'Batch API에 연결하지 못했어요. 다시 시도 중.';
+
+  @override
+  String get translationReadyDone => '번역 완료';
+
+  @override
+  String translationReadyPercent(int percent) {
+    return '$percent% 번역됨';
+  }
+
+  @override
+  String seriesTileCount(int done, int total) {
+    return '$done/$total권 읽음';
+  }
+
+  @override
+  String seriesTileNext(int done, int total, String volume) {
+    return '$done/$total · 다음 $volume';
+  }
+
+  @override
+  String seriesTranslationSummary(int done, int total, int going) {
+    return '번역 완료 $done/$total권 · 진행 중 $going권';
+  }
+
+  @override
+  String seriesMissing(String volumes) {
+    return '서재에 없는 권: $volumes권';
+  }
+
+  @override
+  String seriesContinueWith(String volume) {
+    return '$volume 읽기';
+  }
+
+  @override
+  String get clear => '지우기';
+
+  @override
+  String recapStreakDays(int count) {
+    return '$count일 연속';
+  }
+
+  @override
+  String get libraryEmptyFind => '책 찾기';
+
+  @override
+  String get libraryEmptyAccount => '계정에서 서재 불러오기';
+
+  @override
+  String translationTranslatingAhead(int count, int ahead) {
+    return '번역 중 · 남은 문단 $count · 앞 $ahead문단 준비됨';
+  }
+
+  @override
+  String get paragraphMenu => '이 문단';
+
+  @override
+  String get paragraphOriginal => '원문';
+
+  @override
+  String get paragraphTranslation => '번역';
+
+  @override
+  String get paragraphRetranslate => '다시 번역';
+
+  @override
+  String get paragraphFixName => '용어집에서 이름 고치기';
+
+  @override
+  String get paragraphCopyOriginal => '원문 복사';
+
+  @override
+  String get paragraphRetranslating => '이 문단을 다시 번역합니다';
+
+  @override
+  String get readerOtherDeviceTitle => '다른 기기에서 더 읽었어요';
+
+  @override
+  String readerOtherDeviceBody(int percent) {
+    return '다른 기기에서 $percent%까지 읽었어요. 그 위치로 갈까요?';
+  }
+
+  @override
+  String get readerOtherDeviceStay => '여기서 계속';
+
+  @override
+  String readerOtherDeviceGo(int percent) {
+    return '$percent%로 이동';
+  }
+
+  @override
+  String get readerNextVolume => '다음 권';
+
+  @override
+  String get readerNextVolumeRead => '바로 읽기';
+
+  @override
+  String get widgetShelfTitle => '책장';
+
+  @override
+  String get estimateNothingLeft => '이미 모두 번역됨';
+
+  @override
+  String estimateDevice(int paragraphs) {
+    return '남은 문단 $paragraphs개 · 기기에서 번역';
+  }
+
+  @override
+  String estimateCloud(int paragraphs, int requests) {
+    return '남은 문단 $paragraphs개 · 요청 약 $requests회';
+  }
+
+  @override
+  String estimateGeminiFree(int paragraphs, int requests, int days) {
+    return '남은 문단 $paragraphs개 · 요청 약 $requests회 · 무료 한도로 약 $days일';
+  }
+
+  @override
+  String estimateClaude(int paragraphs, int requests, String cost) {
+    return '남은 문단 $paragraphs개 · 요청 약 $requests회 · 약 $cost';
+  }
+
+  @override
+  String seriesMissingNext(int count, String volume) {
+    return '서재에 없는 $count권 · $volume부터 열기';
+  }
+
+  @override
+  String get liveDownloadsTitle => '책 다운로드';
+
+  @override
+  String liveDownloadsText(int done, int total, int percent) {
+    return '$done/$total권 · $percent%';
+  }
+
+  @override
+  String get liveDownloadsChannel => '다운로드 진행';
+
+  @override
+  String get liveBatchTitle => 'Claude 배치 번역';
+
+  @override
+  String liveBatchText(int done, int books, int percent) {
+    return '$done/$books권 완료 · $percent%';
+  }
+
+  @override
+  String get liveBatchChannel => '배치 번역 진행';
+
+  @override
+  String get onboardingFeatureTranslate =>
+      '책 전체를 미리 번역 - 기기, Gemini, Claude 중에서';
+
+  @override
+  String get onboardingFeatureSync => '서재·읽던 위치·번역을 기기와 웹 어디서나';
+
+  @override
+  String get onboardingFeatureSeries => '시리즈로 묶고 다음 권까지 이어 읽기';
+
+  @override
+  String get onboardingBack => '이전';
+
+  @override
+  String get onboardingSkip => '나중에';
+
+  @override
+  String get onboardingAccountTitle => '계정 연결';
+
+  @override
+  String get onboardingAccountBody =>
+      '로그인하면 다른 기기의 서재·읽던 위치·번역·API 키를 가져와요. 나중에 설정 → 동기화에서 해도 돼요.';
+
+  @override
+  String get onboardingEngineTitle => '무엇으로 번역할까요?';
+
+  @override
+  String get onboardingEngineBody =>
+      '언제든 설정 → 번역에서 바꿀 수 있어요. 계정을 연결했다면 다른 기기의 키가 이미 들어와 있을 수 있어요.';
+
+  @override
+  String get onboardingEngineDeviceNote => '기기 번역은 모델(수 GB)을 먼저 내려받아야 해요.';
+
+  @override
+  String get onboardingEngineDeviceGet => '모델 받기';
+
+  @override
+  String get onboardingNotifyTitle => '알림과 업데이트';
+
+  @override
+  String get onboardingNotifyBody => '다운로드·동기화·책 전체 번역의 진행과 완료를 알려 줘요.';
+
+  @override
+  String get whatsNewHighlights => '주요 변경';
+
+  @override
+  String get whatsNewReleaseNotes => '릴리스 노트';
+
+  @override
+  String get whatsNew3Library =>
+      '서재: 시리즈가 한 칸으로 묶여요. 시리즈 페이지에서 이어 읽기, 빠진 권, 번역 현황을 봐요.';
+
+  @override
+  String get whatsNew3Readiness =>
+      '번역: 책마다 번역된 정도가 보이고, 다음에 읽을 책부터 번역해요. 남은 양과 예상 비용도 알려 줘요.';
+
+  @override
+  String get whatsNew3Engines =>
+      'Claude 책 전체 번역을 배치로 절반 가격에, 시리즈 전체에서 이름 표기를 하나로.';
+
+  @override
+  String get whatsNew3Reader =>
+      '읽기: 마지막 페이지에서 다음 권 바로 열기, 문단 메뉴(다시 번역·이름 고치기·복사), 다른 기기에서 더 읽었으면 물어봐요.';
+
+  @override
+  String get whatsNew3Widgets =>
+      '위젯: 읽는 책 책장 위젯, 탭하면 바로 읽기. 앱 아이콘을 길게 누르면 바로가기.';
+
+  @override
+  String get whatsNew3Live =>
+      '라이브 업데이트(Android 16): 다운로드와 일괄 번역 진행을 잠금화면·상태 표시줄에.';
+
+  @override
+  String get whatsNew3Layout =>
+      '탭을 옮겨도 화면이 그대로, 그리드가 폴더블 접힌 곳을 피하고, 설정 순서 정리, 홈의 장르별 목록 복구.';
+
+  @override
+  String get onboardingThemeSystem => '시스템';
 }

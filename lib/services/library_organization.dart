@@ -157,6 +157,75 @@ class LibrarySeries {
   const LibrarySeries(this.name, this.volumes);
   final String name;
   final List<LibraryBook> volumes;
+
+  /// Volumes read to the end.
+  int get finished =>
+      volumes.where((b) => b.status == ReadingStatus.completed).length;
+
+  /// The volume to read now: one being read (the one read last), else
+  /// the first not finished after the last finished one, else the first
+  /// unread. Null once every volume is finished.
+  LibraryBook? get next {
+    final reading = continueReading(volumes);
+    if (reading.isNotEmpty) return reading.first;
+    var last = -1;
+    for (var i = 0; i < volumes.length; i++) {
+      if (volumes[i].status == ReadingStatus.completed) last = i;
+    }
+    for (var i = last + 1; i < volumes.length; i++) {
+      if (volumes[i].status != ReadingStatus.completed) return volumes[i];
+    }
+    for (final v in volumes) {
+      if (v.status != ReadingStatus.completed) return v;
+    }
+    return null;
+  }
+
+  /// Whole volume numbers missing between 1 and the highest one here
+  /// (volumes 1, 2 and 5: 3 and 4). Empty when titles carry no numbers.
+  List<int> get missingVolumes {
+    final have = <int>{
+      for (final v in volumes)
+        if (volumeOf(v.title).number case final n?)
+          if (n == n.roundToDouble()) n.round(),
+    };
+    if (have.isEmpty) return const [];
+    final top = have.reduce((a, b) => a > b ? a : b);
+    return [
+      for (var i = 1; i <= top; i++)
+        if (!have.contains(i)) i,
+    ];
+  }
+
+  /// The volume after [book] in this series, if there is one.
+  LibraryBook? after(LibraryBook book) {
+    final i = volumes.indexWhere((v) => v.id == book.id);
+    return i < 0 || i + 1 >= volumes.length ? null : volumes[i + 1];
+  }
+}
+
+/// What the shelf shows, in its order: a book on its own, or a series
+/// standing where its first volume (in the shelf's order) would.
+@immutable
+class ShelfItem {
+  const ShelfItem.book(LibraryBook this.book) : series = null;
+  const ShelfItem.series(LibrarySeries this.series) : book = null;
+  final LibraryBook? book;
+  final LibrarySeries? series;
+}
+
+/// [organized] (sorted, filtered) as the shelf lists it: each series once,
+/// where the first of its volumes comes.
+List<ShelfItem> shelfItems(List<LibraryBook> organized) {
+  final series = {for (final s in librarySeries(organized)) s.name: s};
+  final placed = <String>{};
+  return [
+    for (final b in organized)
+      if (b.series == null || b.series!.isEmpty)
+        ShelfItem.book(b)
+      else if (placed.add(b.series!) && series[b.series!] != null)
+        ShelfItem.series(series[b.series!]!),
+  ];
 }
 
 /// The series among [books], in the order their first volumes come in
@@ -180,6 +249,36 @@ List<LibrarySeries> librarySeries(List<LibraryBook> books) {
               return x.title.compareTo(y.title);
             })),
   ];
+}
+
+/// The volume to read after [book]: the next in its series where the
+/// reader made one, otherwise the book whose title names the same series
+/// and the nearest higher volume number. Null when there is none here.
+LibraryBook? nextVolumeOf(LibraryBook book, List<LibraryBook> all) {
+  final series = book.series;
+  if (series != null && series.isNotEmpty) {
+    for (final s in librarySeries(all)) {
+      if (s.name == series) return s.after(book);
+    }
+    return null;
+  }
+  final mine = volumeOf(book.title);
+  final n = mine.number;
+  final name = mine.series.trim();
+  if (n == null || name.isEmpty) return null;
+  LibraryBook? best;
+  double? bestN;
+  for (final other in all) {
+    if (other.id == book.id) continue;
+    final v = volumeOf(other.title);
+    final m = v.number;
+    if (m == null || m <= n || v.series.trim() != name) continue;
+    if (bestN == null || m < bestN) {
+      best = other;
+      bestN = m;
+    }
+  }
+  return best;
 }
 
 /// A name to offer for a series made of books called [titles]: the

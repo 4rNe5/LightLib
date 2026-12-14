@@ -30,6 +30,7 @@ import 'package:openlib/services/translation/claude/claude_settings.dart';
 import 'package:openlib/services/translation/gemini/gemini_settings.dart';
 import 'package:openlib/services/translation/glossary_service.dart';
 import 'package:openlib/services/translation/translation_cache.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/web/google_id_sign_in.dart';
 
 /// The owner's project (the publishable key is meant for apps; the tables
@@ -535,6 +536,12 @@ class SyncService extends ChangeNotifier {
       }
       if (report.translationsReceived > 0 || report.glossariesReceived > 0) {
         arrived.value++;
+      }
+      // The shelf's "how much is translated" counts what came too.
+      if (report.translationsReceived > 0) {
+        unawaited(TranslationReadiness.instance
+            .recountAll()
+            .catchError((Object _) {}));
       }
       if (!quick) {
         if (notified || manual || report.errors.isNotEmpty) {

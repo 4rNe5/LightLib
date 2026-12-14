@@ -135,21 +135,27 @@ void main() {
       (tester) async {
     await pumpPage(tester, wide: true);
 
-    // The first category's settings are there without a tap; the others'
+    // The first category (reading) is there without a tap; the others'
     // are not built.
     expect(find.byKey(const ValueKey('settingsPane-0')), findsOneWidget);
-    expect(find.text('Mirrors & Providers'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('settingsReaderDefaults')), findsOneWidget);
     expect(find.byKey(const ValueKey('themeSegments')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('settingsCategory-1')));
+    await tester.tap(find.byKey(const ValueKey('settingsCategory-2')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('settingsPane-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settingsPane-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('themeSegments')), findsOneWidget);
-    expect(find.text('Mirrors & Providers'), findsNothing);
+    expect(find.byKey(const ValueKey('settingsReaderDefaults')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('settingsCategory-3')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Mirrors & Providers'), findsOneWidget);
 
     // Every category can be reached, and none overflows its pane.
-    for (var i = 2; i < 5; i++) {
+    for (var i = 1; i < 5; i++) {
       await tester.tap(find.byKey(ValueKey('settingsCategory-$i')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -197,8 +203,11 @@ void main() {
       (tester) async {
     addTearDown(ReaderSettings.instance.resetForTest);
     await pumpPage(tester, wide: true);
+    await tester.tap(find.byKey(const ValueKey('settingsCategory-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('settingsReaderDefaults')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('settingsCategory-2')));
+    await tester.tap(find.byKey(const ValueKey('settingsCategory-0')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(

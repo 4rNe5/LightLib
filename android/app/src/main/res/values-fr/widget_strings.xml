@@ -6,4 +6,9 @@
     <string name="widget_recap_description">Étapes, série de lecture et quatre semaines de lecture</string>
     <string name="widget_preview_title">Le livre en cours</string>
     <string name="widget_preview_author">Auteur</string>
+    <string name="widget_shelf_name">Étagère</string>
+    <string name="widget_shelf_description">Vos lectures en cours et les nouveautés, un toucher les ouvre</string>
+    <string name="shortcut_continue">Reprendre</string>
+    <string name="shortcut_search">Rechercher</string>
+    <string name="shortcut_words">Vocabulaire</string>
 </resources>

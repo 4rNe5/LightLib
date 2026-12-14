@@ -22,6 +22,12 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // Project imports:
+import 'package:openlib/services/home_widgets.dart'
+    show HomeWidgets, WidgetAction;
+import 'package:openlib/services/library_organization.dart'
+    show LibraryBook, nextVolumeOf;
+import 'package:openlib/ui/components/library_tiles.dart' show BookCover;
+import 'package:openlib/state/state.dart' show libraryBooksProvider;
 import 'package:openlib/l10n/app_localizations.dart';
 import 'package:openlib/services/database.dart'
     show BookReading, MyLibraryDb;
@@ -45,6 +51,7 @@ import 'package:openlib/services/translation/translation_cache.dart';
 import 'package:openlib/services/translation/translation_model_store.dart';
 import 'package:openlib/services/translation/translation_models.dart';
 import 'package:openlib/services/translation/translation_engine.dart';
+import 'package:openlib/services/translation/translation_readiness.dart';
 import 'package:openlib/services/translation/translation_repair.dart';
 import 'package:openlib/services/translation/translator.dart';
 import 'package:openlib/services/tts_service.dart';
@@ -344,6 +351,8 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
     SyncService.instance.arrived.removeListener(_onSyncArrived);
     redoMarks.removeListener(_onRedoMarked);
     SyncService.instance.readerClosed();
+    // What was translated while reading shows on the shelf.
+    unawaited(TranslationReadiness.instance.recount(widget.fileName));
     SharedTranslationEngine.instance.leaveReader();
     ReaderSettings.instance.removeListener(_onSettingsChanged);
     ReaderFonts.instance.removeListener(_onSettingsChanged);
@@ -378,14 +387,31 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
   Future<void> _openBook() async {
     if (_opened || !_pageReady) return;
     _opened = true;
+    final db = MyLibraryDb.instance;
+    final hereAt = await db.getBookState(widget.fileName).catchError((_) => null);
+    final hereFraction = await db
+        .readingOf(widget.fileName)
+        .then((r) => r.fraction)
+        .catchError((_) => null);
     // Where the book was left on another device, and what was translated
     // there - waited for a few seconds at most (offline, it opens as is).
     await SyncService.instance
         .syncBook(widget.fileName)
         .timeout(const Duration(seconds: 4), onTimeout: () {});
-    final saved = await MyLibraryDb.instance
-        .getBookState(widget.fileName)
-        .catchError((_) => null);
+    var saved = await db.getBookState(widget.fileName).catchError((_) => null);
+    // Another device read further than this one: asked, not moved
+    // silently (a page that jumps ahead loses the reader's place).
+    if (hereAt != null && hereAt.isNotEmpty && saved != hereAt && mounted) {
+      final there = await db
+          .readingOf(widget.fileName)
+          .then((r) => r.fraction)
+          .catchError((_) => null);
+      if (there != null &&
+          (hereFraction == null || there > hereFraction + 0.005)) {
+        final go = await _askOtherDevice(there);
+        if (!go) saved = hereAt;
+      }
+    }
     _finished = await MyLibraryDb.instance
         .isCompleted(widget.fileName)
         .catchError((_) => false);
@@ -403,6 +429,122 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
       'settings': await _jsSettings(),
     };
     await _js('window.reader.open(${jsonEncode(options)})');
+  }
+
+  /// "Read further on another device: go there?" True to go.
+  Future<bool> _askOtherDevice(double fraction) async {
+    final l10n = AppLocalizations.of(context);
+    final percent = (fraction * 100).floor();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        key: const ValueKey('otherDevicePosition'),
+        title: Text(l10n.readerOtherDeviceTitle),
+        content: Text(l10n.readerOtherDeviceBody(percent)),
+        actions: [
+          TextButton(
+            key: const ValueKey('otherDeviceStay'),
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(l10n.readerOtherDeviceStay),
+          ),
+          FilledButton(
+            key: const ValueKey('otherDeviceGo'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(l10n.readerOtherDeviceGo(percent)),
+          ),
+        ],
+      ),
+    );
+    return go ?? true;
+  }
+
+  /// On the book's last page: the next volume is offered.
+  bool _atLastPage = false;
+  bool _nextDismissed = false;
+  LibraryBook? _nextVolume;
+
+  Future<void> _findNextVolume() async {
+    if (_nextVolume != null || kIsWeb) return;
+    try {
+      final all = await ref.read(libraryBooksProvider.future);
+      final here =
+          all.where((b) => b.book.getFileName() == widget.fileName).firstOrNull;
+      if (here == null) return;
+      final next = nextVolumeOf(here, all);
+      if (next != null && mounted) setState(() => _nextVolume = next);
+    } catch (_) {
+      // No library to look in: nothing offered.
+    }
+  }
+
+  /// The end of a volume: the next one, straight in the reader (its page
+  /// under it, the shelf under that - this reader closed).
+  Widget _nextVolumeCard(ReaderPalette palette) {
+    final next = _nextVolume;
+    if (!_atLastPage || next == null || _nextDismissed) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('nextVolumeCard'),
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+      decoration: BoxDecoration(
+        color: palette.dark ? scheme.surfaceContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+              blurRadius: 12, color: Color(0x33000000), offset: Offset(0, 3))
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            height: 60,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: BookCover(book: next),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.readerNextVolume,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary)),
+                const SizedBox(height: 2),
+                Text(next.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            key: const ValueKey('nextVolumeRead'),
+            onPressed: () {
+              HomeWidgets.instance.pending.value =
+                  WidgetAction.openBook(next.id, read: true);
+            },
+            child: Text(l10n.readerNextVolumeRead),
+          ),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: () => setState(() => _nextDismissed = true),
+          ),
+        ],
+      ),
+    );
   }
 
   void _onMessage(Map<String, dynamic> msg) {
@@ -465,6 +607,12 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
           _finished = true;
           _saveNow(finished: true);
         }
+        final atLast =
+            lastPage || fraction >= BookReading.finishedFraction;
+        if (atLast != _atLastPage) {
+          setState(() => _atLastPage = atLast);
+          if (atLast) unawaited(_findNextVolume());
+        }
         if (_speechWaitsForSection) _continueSpeechInSection();
       case 'paragraphs':
         final section = (msg['section'] as num).toInt();
@@ -472,12 +620,15 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
           for (final t in (msg['texts'] as List? ?? const [])) '$t'
         ];
         _sent[section] = {};
+        _waitingSent = '';
         if (_translateOn) _pushTranslations();
       case 'visible':
         final section = (msg['section'] as num).toInt();
         final first = (msg['first'] as num).toInt();
         final last = (msg['last'] as num).toInt();
         _countRead(section, first, last);
+        _visibleSection = section;
+        _visibleLast = last;
         if (_translateOn && first >= 0) {
           _translation?.ensureAhead(
             section * _sectionStride + first,
@@ -485,6 +636,7 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
             itemCount: (section + 2) * _sectionStride,
             visibleEnd: section * _sectionStride + last,
           );
+          _pushWaiting();
         }
       case 'turn':
         SharedTranslationEngine.instance.noteInteraction();
@@ -496,7 +648,8 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
       case 'selection':
         // Japanese books: the questions are about Japanese.
         final text = '${msg['text'] ?? ''}';
-        if (!_japanese && _selection == null) return;
+        // (A translated book: the paragraph's menu, whatever its language.)
+        if (!_japanese && !_translateOn && _selection == null) return;
         setState(() => _selection = text.isEmpty ? null : msg);
       case 'studyTools':
         _toolsLoading = false;
@@ -904,6 +1057,48 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
     if (!mounted) return;
     setState(() {});
     _pushTranslations();
+    _pushWaiting();
+  }
+
+  /// The section on screen and its last paragraph there.
+  int? _visibleSection;
+  int _visibleLast = 0;
+  String _waitingSent = '';
+
+  /// The paragraphs of the section on screen being translated now: the
+  /// page shows them a step back until their translation comes.
+  void _pushWaiting() {
+    final section = _visibleSection;
+    final controller = _translation;
+    final cache = _cache;
+    final texts = section == null ? null : _sections[section];
+    if (texts == null || controller == null || cache == null) return;
+    final waiting = [
+      if (_translateOn)
+        for (var n = 0; n < texts.length; n++)
+          if (cache.lookup(texts[n]) == null && controller.isPending(texts[n]))
+            n,
+    ];
+    final key = '$section:${waiting.join(',')}';
+    if (key == _waitingSent) return;
+    _waitingSent = key;
+    unawaited(_js('window.reader.setWaiting($section, ${jsonEncode(waiting)})'));
+  }
+
+  /// Paragraphs after the screen whose translation is there already, one
+  /// after the other: how far the reader can go on without waiting.
+  int get _readyAhead {
+    final section = _visibleSection;
+    final cache = _cache;
+    final texts = section == null ? null : _sections[section];
+    if (texts == null || cache == null) return 0;
+    var ready = 0;
+    for (var n = _visibleLast + 1; n < texts.length; n++) {
+      if (texts[n].trim().isEmpty) continue;
+      if (cache.lookup(texts[n]) == null) break;
+      ready++;
+    }
+    return ready;
   }
 
   /// Sends the page every translation it does not have yet, once per
@@ -1214,6 +1409,107 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
     }
   }
 
+  /// One paragraph, from the selection bar: its original beside what it
+  /// was translated to, translated again (by the engine in use), or a
+  /// name in it set right in the glossary.
+  Future<void> _paragraphSheet(String source) async {
+    setState(() => _selection = null);
+    unawaited(_js('window.reader.clearSelection()'));
+    final l10n = AppLocalizations.of(context);
+    final translation = _cache?.saved(source);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) {
+        final scheme = Theme.of(sheet).colorScheme;
+        Widget block(String label, String text) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.primary)),
+                  const SizedBox(height: 4),
+                  SelectableText(text,
+                      style: const TextStyle(fontSize: 15, height: 1.5)),
+                ],
+              ),
+            );
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheet).height * 0.75),
+            child: SingleChildScrollView(
+              key: const ValueKey('paragraphSheet'),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  block(l10n.paragraphOriginal, source),
+                  if (translation != null)
+                    block(l10n.paragraphTranslation, translation),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('paragraphRetranslate'),
+                        onPressed: translation == null
+                            ? null
+                            : () => Navigator.pop(sheet, 'redo'),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: Text(l10n.paragraphRetranslate),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('paragraphGlossary'),
+                        onPressed: () => Navigator.pop(sheet, 'glossary'),
+                        icon: const Icon(Icons.badge_outlined, size: 18),
+                        label: Text(l10n.paragraphFixName),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => Navigator.pop(sheet, 'copy'),
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: Text(l10n.paragraphCopyOriginal),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'redo':
+        await _retranslateParagraph(source);
+      case 'glossary':
+        await _openGlossary();
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: source));
+    }
+  }
+
+  /// [source]'s translation made again: marked, and the page starts over
+  /// so the paragraph is translated anew where it stands.
+  Future<void> _retranslateParagraph(String source) async {
+    final cache = _cache;
+    if (cache == null) return;
+    if (cache.redo([source]) == 0) return;
+    await cache.flush();
+    redoMarks.ring(widget.fileName);
+    if (mounted) {
+      showSnackBar(
+          context: context,
+          message: AppLocalizations.of(context).paragraphRetranslating);
+    }
+  }
+
   Widget _selectionBar(ReaderPalette palette) {
     final l10n = AppLocalizations.of(context);
     final sel = _selection;
@@ -1234,18 +1530,27 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextButton.icon(
-            key: const ValueKey('studySelectionMeaning'),
-            onPressed: _lookUpSelection,
-            icon: const Icon(Icons.search, size: 18),
-            label: Text(l10n.studyMeaning),
-          ),
-          TextButton.icon(
-            key: const ValueKey('studySelectionExplain'),
-            onPressed: _explainSelection,
-            icon: const Icon(Icons.menu_book_outlined, size: 18),
-            label: Text(l10n.studyExplain),
-          ),
+          if (_japanese && sel['translated'] != true) ...[
+            TextButton.icon(
+              key: const ValueKey('studySelectionMeaning'),
+              onPressed: _lookUpSelection,
+              icon: const Icon(Icons.search, size: 18),
+              label: Text(l10n.studyMeaning),
+            ),
+            TextButton.icon(
+              key: const ValueKey('studySelectionExplain'),
+              onPressed: _explainSelection,
+              icon: const Icon(Icons.menu_book_outlined, size: 18),
+              label: Text(l10n.studyExplain),
+            ),
+          ],
+          if (_translateOn && sel['source'] is String)
+            TextButton.icon(
+              key: const ValueKey('paragraphMenu'),
+              onPressed: () => _paragraphSheet('${sel['source']}'),
+              icon: const Icon(Icons.subject, size: 18),
+              label: Text(l10n.paragraphMenu),
+            ),
           IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -1392,8 +1697,11 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
       case ReaderTranslationStatus.loadingModel:
         label = l10n.translationLoadingModel;
       case ReaderTranslationStatus.translating:
-        label = l10n.translationTranslating(
-            controller.pendingCount, controller.deviceLabel ?? '');
+        final ahead = _readyAhead;
+        label = ahead > 0
+            ? l10n.translationTranslatingAhead(controller.pendingCount, ahead)
+            : l10n.translationTranslating(
+                controller.pendingCount, controller.deviceLabel ?? '');
       case ReaderTranslationStatus.paused:
         label = l10n.translationPaused;
       case ReaderTranslationStatus.error:
@@ -1458,6 +1766,62 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
     );
   }
 
+  Widget _moreMenu(AppLocalizations l10n, Color iconColor) {
+    final making = GlossaryService.instance.isMaking(widget.fileName);
+    return PopupMenuButton<String>(
+      key: const ValueKey('readerMore'),
+      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+      icon: Icon(Icons.more_vert, color: iconColor),
+      onSelected: (v) {
+        switch (v) {
+          case 'glossary':
+            _openGlossary();
+          case 'tts':
+            _toggleTts();
+          case 'study':
+            _openStudySheet();
+        }
+      },
+      itemBuilder: (_) => [
+        if (_translateOn)
+          PopupMenuItem(
+            key: const ValueKey('glossaryButton'),
+            value: 'glossary',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: making
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.badge_outlined),
+              title: Text(l10n.glossaryTitle),
+            ),
+          ),
+        if (_tts != null && _ttsState == TtsState.idle)
+          PopupMenuItem(
+            key: const ValueKey('ttsButton'),
+            value: 'tts',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.headphones_outlined),
+              title: Text(l10n.resumeReadingAloud),
+            ),
+          ),
+        if (!_fixedLayout)
+          PopupMenuItem(
+            key: const ValueKey('studyButton'),
+            value: 'study',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.school_outlined),
+              title: Text(l10n.studyTitle),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _topBar(ReaderPalette palette, AppLocalizations l10n) {
     final iconColor = palette.text.withAlpha(215);
     return Material(
@@ -1501,20 +1865,8 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
                 onPressed:
                     _fixedLayout ? null : () => _setTranslation(!_translateOn),
               ),
-              if (_translateOn)
-                IconButton(
-                  key: const ValueKey('glossaryButton'),
-                  tooltip: l10n.glossaryTitle,
-                  icon: GlossaryService.instance.isMaking(widget.fileName)
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: iconColor))
-                      : Icon(Icons.badge_outlined, color: iconColor),
-                  onPressed: _openGlossary,
-                ),
-              if (_tts != null)
+              // Reading aloud keeps its controls in the bar while it runs.
+              if (_ttsState != TtsState.idle) ...[
                 IconButton(
                   tooltip: _ttsState == TtsState.playing
                       ? l10n.pauseReadingAloud
@@ -1522,26 +1874,17 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
                   icon: Icon(
                     _ttsState == TtsState.playing
                         ? Icons.pause_circle
-                        : _ttsState == TtsState.paused
-                            ? Icons.play_circle
-                            : Icons.headphones_outlined,
+                        : Icons.play_circle,
                     color: iconColor,
                   ),
                   onPressed: _toggleTts,
                 ),
-              if (_ttsState != TtsState.idle)
                 IconButton(
                   tooltip: l10n.stopReadingAloud,
                   icon: Icon(Icons.stop_circle, color: iconColor),
                   onPressed: () => _tts?.stop(),
                 ),
-              if (!_fixedLayout)
-                IconButton(
-                  key: const ValueKey('studyButton'),
-                  tooltip: l10n.studyTitle,
-                  icon: Icon(Icons.school_outlined, color: iconColor),
-                  onPressed: _openStudySheet,
-                ),
+              ],
               IconButton(
                 key: const ValueKey('readerContents'),
                 tooltip: l10n.readerContents,
@@ -1558,6 +1901,9 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
                         color: iconColor)),
                 onPressed: _openSettingsSheet,
               ),
+              // The rest, in a menu: the bar keeps to what is used on
+              // every page (it had eight buttons and the title none).
+              _moreMenu(l10n, iconColor),
               const SizedBox(width: 4),
             ],
           ),
@@ -1881,6 +2227,7 @@ class _BookReaderPageState extends ConsumerState<BookReaderPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      _onPage(_nextVolumeCard(palette)),
                       _onPage(_selectionBar(palette)),
                       _onPage(_status(palette)),
                       if (_error != null)
