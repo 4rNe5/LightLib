@@ -166,4 +166,45 @@ void main() {
     expect(await at(const Size(884, 1104)), isTrue); // unfolded (Fold)
     expect(await at(const Size(915, 412)), isTrue); // a phone on its side
   });
+
+  testWidgets('a tab shown again is as it was left; a hidden one is '
+      'not on screen', (tester) async {
+    Widget app(int index) => MaterialApp(
+          home: Scaffold(
+            body: AppTabSwitcher(index: index, children: const [
+              _Counter(key: ValueKey('c0')),
+              _Counter(key: ValueKey('c1')),
+            ]),
+          ),
+        );
+    await tester.pumpWidget(app(0));
+    await tester.tap(find.byKey(const ValueKey('c0')));
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+    // The second tab is built only when first shown.
+    expect(find.byKey(const ValueKey('c1'), skipOffstage: false),
+        findsNothing);
+    await tester.pumpWidget(app(1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('c0')), findsNothing);
+    expect(find.text('0'), findsOneWidget);
+    await tester.pumpWidget(app(0));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1'), findsOneWidget);
+  });
+}
+
+class _Counter extends StatefulWidget {
+  const _Counter({super.key});
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int _n = 0;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+      onPressed: () => setState(() => _n++), child: Text('$_n'));
 }

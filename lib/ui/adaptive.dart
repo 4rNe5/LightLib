@@ -10,7 +10,9 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 // Flutter imports:
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// Material's width classes: under 600 dp, 600 to 839, 840 and over.
 enum WindowWidth { compact, medium, expanded }
@@ -138,5 +140,101 @@ class TwoPane extends StatelessWidget {
         ],
       );
     });
+  }
+}
+
+/// Where the columns of a grid go when a vertical fold runs through it:
+/// some columns before the fold, some after, none across it (a cover cut
+/// in two by the fold of an unfolded phone). Null where no fold runs
+/// through the grid. [left] is where the grid starts on the screen and
+/// [width] how wide it is; columns come out about [target] wide.
+FoldColumns? foldColumnsOf(BuildContext context,
+    {required double left,
+    required double width,
+    double target = 120,
+    double gap = 12,
+    double hinge = 12}) {
+  final fold = verticalFoldOf(context);
+  if (fold == null) return null;
+  final before = fold.left - hinge / 2 - left;
+  final after = left + width - fold.right - hinge / 2;
+  if (before < target || after < target) return null;
+  int fit(double room) =>
+      ((room + gap) / (target + gap)).round().clamp(1, 8).toInt();
+  final a = fit(before), b = fit(after);
+  final tile = [
+    (before - gap * (a - 1)) / a,
+    (after - gap * (b - 1)) / b,
+  ].reduce((x, y) => x < y ? x : y);
+  final start2 = fold.right + hinge / 2 - left;
+  return FoldColumns(tile, [
+    for (var i = 0; i < a; i++) i * (tile + gap),
+    for (var i = 0; i < b; i++) start2 + i * (tile + gap),
+  ]);
+}
+
+/// Columns of one width at the given places across a grid.
+@immutable
+class FoldColumns {
+  const FoldColumns(this.tileWidth, this.offsets);
+  final double tileWidth;
+  final List<double> offsets;
+}
+
+/// A grid whose columns stand at [columns]' places, rows [rowExtent]
+/// tall and [rowGap] apart: a fold runs between two columns, never
+/// through one.
+class FoldGridDelegate extends SliverGridDelegate {
+  const FoldGridDelegate(
+      {required this.columns, required this.rowExtent, this.rowGap = 0});
+
+  final FoldColumns columns;
+  final double rowExtent;
+  final double rowGap;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) =>
+      _FoldGridLayout(columns, rowExtent, rowGap);
+
+  @override
+  bool shouldRelayout(FoldGridDelegate old) =>
+      old.rowExtent != rowExtent ||
+      old.rowGap != rowGap ||
+      old.columns.tileWidth != columns.tileWidth ||
+      !listEquals(old.columns.offsets, columns.offsets);
+}
+
+class _FoldGridLayout extends SliverGridLayout {
+  const _FoldGridLayout(this.columns, this.rowExtent, this.rowGap);
+
+  final FoldColumns columns;
+  final double rowExtent;
+  final double rowGap;
+
+  int get _count => columns.offsets.length;
+  double get _stride => rowExtent + rowGap;
+
+  @override
+  int getMinChildIndexForScrollOffset(double scrollOffset) =>
+      (scrollOffset / _stride).floor() * _count;
+
+  @override
+  int getMaxChildIndexForScrollOffset(double scrollOffset) =>
+      ((scrollOffset / _stride).ceil() + 1) * _count - 1;
+
+  @override
+  SliverGridGeometry getGeometryForChildIndex(int index) =>
+      SliverGridGeometry(
+        scrollOffset: (index ~/ _count) * _stride,
+        crossAxisOffset: columns.offsets[index % _count],
+        mainAxisExtent: rowExtent,
+        crossAxisExtent: columns.tileWidth,
+      );
+
+  @override
+  double computeMaxScrollOffset(int childCount) {
+    if (childCount <= 0) return 0;
+    final rows = (childCount + _count - 1) ~/ _count;
+    return rows * _stride - rowGap;
   }
 }

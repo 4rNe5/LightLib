@@ -255,37 +255,43 @@ class _Category {
 }
 
 List<_Category> _categories(AppLocalizations l10n) => [
-      _Category(Icons.travel_explore, _Hue.search, l10n.settingsCatSearch, [
-        l10n.searchProvidersSection,
-        l10n.searchHistorySection,
-        l10n.libraryInstancesSection,
-        l10n.advancedSection,
-      ], const [
-        0,
-        1,
-        2,
-        7
-      ]),
-      _Category(Icons.palette_outlined, _Hue.appearance, l10n.appearanceSection,
-          [l10n.themeTitle, l10n.fontSizeTitle], const [3]),
       _Category(
           Icons.auto_stories_outlined, _Hue.reader, l10n.settingsCatReading, [
         l10n.settingsReaderDefaults,
         l10n.readerFonts,
         l10n.translationSettingsTitle,
       ], const [
-        5,
-        6
+        0,
+        1
       ]),
       _Category(
           Icons.cloud_sync_outlined,
           _Hue.backup,
           l10n.settingsCatStorage,
-          [l10n.generalSection, l10n.syncTitle, l10n.backupSection],
-          const [4, 8, 9]),
+          [l10n.syncTitle, l10n.backupSection, l10n.generalSection],
+          const [2, 3, 4]),
+      _Category(Icons.palette_outlined, _Hue.appearance, l10n.appearanceSection,
+          [l10n.themeTitle, l10n.fontSizeTitle], const [5]),
+      _Category(Icons.travel_explore, _Hue.search, l10n.settingsCatSearch, [
+        l10n.searchProvidersSection,
+        l10n.searchHistorySection,
+        l10n.libraryInstancesSection,
+        l10n.advancedSection,
+      ], const [
+        6,
+        7,
+        8,
+        9
+      ]),
       _Category(Icons.info_outline, _Hue.about, l10n.settingsCatApp,
           [l10n.updatesSection, l10n.aboutSection], const [10, 11, 12]),
     ];
+
+/// The groups as `_body` writes them, put in the order a reader looks
+/// for them: reading and translation, then sync and storage, the look of
+/// the app, search and downloads, the app itself. [_categories] counts
+/// by this order.
+const _groupOrder = [5, 6, 8, 9, 4, 3, 0, 1, 2, 7, 10, 11, 12];
 
 /// How every book opens: the reader's own settings (its "Aa" sheet) set
 /// from here too - text size, theme, scrolling or pages, two pages on a
@@ -710,8 +716,7 @@ class SettingsPage extends ConsumerWidget {
 
         MyLibraryDb dataBase = MyLibraryDb.instance;
 
-        // The groups, in the order a phone lists them ([_categories]
-        // names them by their place here).
+        // The groups as written; shown in [_groupOrder].
         final groups = <Widget>[
               const _SearchProvidersWidget(),
               _SettingsGroup(
@@ -1083,7 +1088,13 @@ class SettingsPage extends ConsumerWidget {
                 },
               ),
         ];
-        return _SettingsLayout(title: l10n.settingsTitle, groups: groups);
+        final ordered = [
+          for (final i in _groupOrder)
+            if (i < groups.length) groups[i],
+          for (var i = 0; i < groups.length; i++)
+            if (!_groupOrder.contains(i)) groups[i],
+        ];
+        return _SettingsLayout(title: l10n.settingsTitle, groups: ordered);
       });
 
   void _showDonationKeyDialog(

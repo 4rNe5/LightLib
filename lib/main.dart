@@ -8,6 +8,10 @@ import 'package:flutter/material.dart';
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:openlib/services/live_updates.dart';
+import 'package:openlib/services/library_organization.dart'
+    show continueReading;
+import 'package:openlib/ui/study_page.dart';
 import 'package:openlib/ui/components/app_nav_bar.dart';
 import 'package:openlib/ui/home_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -346,6 +350,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
     HomeWidgets.instance.pending.addListener(_onWidgetAction);
     MyLibraryDb.readingChanged.addListener(_onReadingChanged);
     unawaited(HomeWidgets.instance.init());
+    // Downloads and Claude's batches, as Live Updates on Android 16.
+    unawaited(LiveUpdates.instance.start());
     WidgetsBinding.instance.addPostFrameCallback((_) => _onWidgetAction());
     // Request notification permission after first frame (only on mobile)
     if (PlatformUtils.isMobile) {
@@ -396,15 +402,53 @@ class _MainScreenState extends ConsumerState<MainScreen>
     final action = HomeWidgets.instance.pending.value;
     if (action == null || !mounted) return;
     HomeWidgets.instance.pending.value = null;
+    switch (action.shortcut) {
+      case WidgetAction.shortcutSearch:
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        ref.read(selectedIndexProvider.notifier).state = 1;
+        return;
+      case WidgetAction.shortcutWords:
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const StudyPage()));
+        return;
+      case WidgetAction.shortcutContinue:
+        unawaited(_continueLast());
+        return;
+    }
     // The library tab under the book, so "back" lands there.
     ref.read(selectedIndexProvider.notifier).state = 2;
     final id = action.bookId;
     if (id != null) {
       // In place of whatever book is open, never on top of it.
       showBookFromOutside(context, ref, id);
+      if (action.read) unawaited(_readFromOutside(id));
     } else {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
+  }
+
+  /// The book read last, straight in the reader (the library when no
+  /// book is being read).
+  Future<void> _continueLast() async {
+    final books = await ref.read(libraryBooksProvider.future);
+    if (!mounted) return;
+    final reading = continueReading(books);
+    HomeWidgets.instance.pending.value = reading.isEmpty
+        ? const WidgetAction.openLibrary()
+        : WidgetAction.openBook(reading.first.id, read: true);
+  }
+
+  /// [id]'s reader over its page (which [showBookFromOutside] put up),
+  /// unless that reader is what is on screen already.
+  Future<void> _readFromOutside(String id) async {
+    final books = await ref.read(libraryBooksProvider.future);
+    if (!mounted) return;
+    final book = books.where((b) => b.id == id).firstOrNull;
+    if (book == null) return;
+    final top = topRouteOf(Navigator.of(context))?.settings.name;
+    if (top == readerRouteName(id)) return;
+    await openBookReader(context, ref, book);
   }
 
   /// A reader was left, a book marked finished: the library, the books'
@@ -581,7 +625,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
       key: _pageKey,
       child: AppTabSwitcher(
         index: selectedIndex,
-        child: _widgetOptions.elementAt(selectedIndex),
+        children: _widgetOptions,
       ),
     );
 
@@ -590,6 +634,21 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // what they show.
     // A wide screen (unfolded, a tablet, on its side): the tabs in the
     // lower right corner, the page beside them.
+    // "Back" on any tab but the first goes to the first; from there it
+    // leaves the app (before, every tab left it at once).
+    return PopScope(
+      canPop: selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || selectedIndex == 0) return;
+        if (selectedIndex == 2 && MyLibraryPage.handlesBack) return;
+        select(0);
+      },
+      child: _shell(context, page, selectedIndex, select, items),
+    );
+  }
+
+  Widget _shell(BuildContext context, Widget page, int selectedIndex,
+      void Function(int) select, List<AppNavItem> items) {
     if (useNavRail(context)) {
       return Scaffold(
         body: Row(

@@ -77,7 +77,7 @@ class AndroidSyncNotifier implements SyncNotifier {
             onlyAlertOnce: true,
             playSound: false,
             enableVibration: false,
-            icon: '@mipmap/launcher_icon',
+            icon: '@drawable/ic_stat_sync',
           ),
         ),
       );
@@ -106,7 +106,7 @@ class AndroidSyncNotifier implements SyncNotifier {
             autoCancel: true,
             playSound: false,
             enableVibration: false,
-            icon: '@mipmap/launcher_icon',
+            icon: '@drawable/ic_stat_sync',
             styleInformation:
                 BigTextStyleInformation(text, contentTitle: title),
           ),

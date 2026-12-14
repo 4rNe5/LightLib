@@ -601,33 +601,104 @@ class _RailButton extends StatelessWidget {
   }
 }
 
+/// Whether the tab around this is the one on screen (true outside the
+/// tabs). A tab kept out of sight is still in the route: what it would do
+/// with "back" waits until it is shown.
+class TabShown extends InheritedWidget {
+  const TabShown({super.key, required this.shown, required super.child});
+
+  final bool shown;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TabShown>()?.shown ?? true;
+
+  @override
+  bool updateShouldNotify(TabShown old) => old.shown != shown;
+}
+
 /// Switches between the tabs' pages with a short fade and lift.
-class AppTabSwitcher extends StatelessWidget {
-  const AppTabSwitcher({super.key, required this.index, required this.child});
+class AppTabSwitcher extends StatefulWidget {
+  const AppTabSwitcher(
+      {super.key, required this.index, required this.children});
 
   final int index;
-  final Widget child;
+
+  /// Every tab, in order. Each is built the first time it is shown and
+  /// kept from then on: switching back finds it as it was left (its
+  /// scroll, a search typed, what it had loaded).
+  final List<Widget> children;
+
+  @override
+  State<AppTabSwitcher> createState() => _AppTabSwitcherState();
+}
+
+class _AppTabSwitcherState extends State<AppTabSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final Set<int> _built = {widget.index};
+  late final AnimationController _in = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 260), value: 1);
+
+  @override
+  void didUpdateWidget(AppTabSwitcher old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index) return;
+    _built.add(widget.index);
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduce) {
+      _in.value = 1;
+    } else {
+      _in.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    return AnimatedSwitcher(
-      duration: reduce ? Duration.zero : const Duration(milliseconds: 260),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, if (current != null) current],
-      ),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0, 0.015), end: Offset.zero)
-              .animate(animation),
-          child: child,
-        ),
-      ),
-      child: KeyedSubtree(key: ValueKey('tab-$index'), child: child),
+    final curve = CurvedAnimation(parent: _in, curve: Curves.easeOutCubic);
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          if (_built.contains(i))
+            Offstage(
+              key: ValueKey('tab-$i'),
+              offstage: i != widget.index,
+              // (A tab out of sight runs no animation, takes no focus and
+              // flies no cover. The same widgets either way: a tab
+              // shown again keeps its state.)
+              child: TickerMode(
+                enabled: i == widget.index,
+                child: ExcludeFocus(
+                  excluding: i != widget.index,
+                  child: HeroMode(
+                    enabled: i == widget.index,
+                    child: TabShown(
+                      shown: i == widget.index,
+                      child: FadeTransition(
+                      opacity: i == widget.index
+                          ? curve
+                          : kAlwaysCompleteAnimation,
+                      child: SlideTransition(
+                        position: i == widget.index
+                            ? Tween(
+                                    begin: const Offset(0, 0.015),
+                                    end: Offset.zero)
+                                .animate(curve)
+                            : const AlwaysStoppedAnimation(Offset.zero),
+                        child: widget.children[i],
+                      ),
+                    ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      ],
     );
   }
 }

@@ -426,10 +426,10 @@ void main() {
       await _settle(tester);
       await _save(tester, '${screen.name}_6_settings');
       if (screen.fold) {
-        await tester.tap(find.byKey(const ValueKey('settingsCategory-1')));
+        await tester.tap(find.byKey(const ValueKey('settingsCategory-2')));
         await _settle(tester, frames: 8);
         await _save(tester, '${screen.name}_7_settings_display');
-        await tester.tap(find.byKey(const ValueKey('settingsCategory-2')));
+        await tester.tap(find.byKey(const ValueKey('settingsCategory-0')));
         await _settle(tester, frames: 8);
       } else {
         await tester.scrollUntilVisible(
