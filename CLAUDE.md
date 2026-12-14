@@ -130,7 +130,9 @@ debug key (only CI signs releases).
 - Sync = owner's Supabase project `lightlib` (ggagbhdqdrmomrednwfx,
   schema in `supabase/migrations/`): books by file MD5 (EPUB files in the
   private `books` bucket), positions and glossaries (newest wins; saved
-  before sync = `unknownAge`), translations (union). Order: deletions,
+  before sync = `unknownAge`), translations (union; where both have a
+  paragraph, the account's stands unless this device made its own since
+  it last sent - `TranslationCache.unsent`, `<set>.mine`). Order: deletions,
   then positions/translations/glossaries of books here, then files - a
   downloaded book brings its own before the library hears of it. Quick
   runs (while reading) skip files; opening a book runs `runBook` first.
@@ -265,6 +267,16 @@ debug key (only CI signs releases).
   under test happens to. Marks alone do not change an open page either:
   the reader sends the page each paragraph once (`_sent`), so it starts
   its page over when it hears of them (`redoMarks`, `_onRedoMarked`).
+- A fix written to the account was undone by the next sync: a device
+  kept its own text for every paragraph both had and sent it back, so
+  the phone's old 닷테 lines would go up over any paragraph made again
+  elsewhere. Only what a device made since it last sent stands against
+  the account now (`TranslationCache.unsent`, kept in `<set>.mine`). A
+  glossary an older app made is set right for the whole library at
+  start (`BookTranslationService.upgradeGlossaries`, volumes in order),
+  and paragraphs marked by that are made at once (`onTranslationsToRedo`);
+  a reader's edit marks them for when they are read unless the edit
+  dialog asked for more.
 - Paragraphs marked to be made again waited for the reader to come to
   them: a word wrong in a series was put right one screen at a time,
   each screen translating while it was read. `BookTranslationService.redo`

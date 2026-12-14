@@ -38,6 +38,8 @@ import 'package:openlib/services/translation/gemini/gemini_api.dart'
     show GeminiError;
 import 'package:openlib/services/translation/translation_engine.dart';
 import 'package:openlib/services/translation/translation_repair.dart';
+import 'package:openlib/services/translation/series_glossary.dart'
+    show inVolumeOrder;
 import 'package:openlib/services/translation/translator.dart';
 
 /// Preference: the books whose marked paragraphs are being made again
@@ -346,7 +348,7 @@ class BookTranslationService extends ChangeNotifier
     if (_started) return;
     _started = true;
     installTranslationRepair();
-    onTranslationsToRedo = scanSoon;
+    onTranslationsToRedo = (file) => unawaited(redo([file]));
     WidgetsBinding.instance.addObserver(this);
     final db = MyLibraryDb.instance;
     Future<Object?> pref(String key) =>
@@ -378,6 +380,49 @@ class BookTranslationService extends ChangeNotifier
     _notice.onTimedOut = () => _serviceTimedOut = true;
     SharedTranslationEngine.instance.readers.addListener(_onReaders);
     scanSoon();
+    unawaited(upgradeGlossaries());
+  }
+
+  /// Sets right every glossary of the library an older app made, now
+  /// rather than when each book is next opened: what that changes in its
+  /// saved translations (names written anew, paragraphs marked and made
+  /// again) reaches the account at the next sync. Volumes of a series go
+  /// in order, the first first. How many were set right.
+  @visibleForTesting
+  Future<int> upgradeGlossaries() async {
+    var done = 0;
+    try {
+      final storage =
+          (await MyLibraryDb.instance.getPreference('bookStorageDirectory'))
+              .toString();
+      final files = await inVolumeOrder([
+        for (final b in await MyLibraryDb.instance.getAll())
+          if ((b.format ?? '').toLowerCase() == 'epub') b.getFileName(),
+      ]);
+      for (final file in files) {
+        final glossary = await GlossaryService.instance.load(file);
+        if (!glossary.complete ||
+            glossary.version >= BookGlossary.currentVersion) {
+          continue;
+        }
+        final path = p.join(storage, file);
+        final here = await (kIsWeb
+                ? AppFiles.instance.exists(path)
+                : File(path).exists())
+            .catchError((_) => false);
+        if (!here) continue;
+        final now =
+            await GlossaryService.instance.upgrade(bookFile: file, bookPath: path);
+        if (now.version >= BookGlossary.currentVersion) done++;
+      }
+    } catch (e) {
+      _logger.warning('Glossaries not set right', tag: 'Glossary', error: e);
+    }
+    if (done > 0) {
+      _logger.info('Library glossaries set right',
+          tag: 'Glossary', metadata: {'books': done});
+    }
+    return done;
   }
 
   Future<void> setEnabled(bool on) async {

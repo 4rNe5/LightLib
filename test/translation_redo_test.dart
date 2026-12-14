@@ -80,7 +80,7 @@ void main() {
 
   test('written the old way: made again; the others stay', () async {
     var told = 0;
-    onTranslationsToRedo = () => told++;
+    onTranslationsToRedo = (_) => told++;
     addTearDown(() => onTranslationsToRedo = null);
     // A reader with the book open hears of it (it starts its page over).
     final rung = <String?>[];

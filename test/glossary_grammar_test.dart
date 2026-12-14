@@ -121,4 +121,24 @@ void main() {
         BookGlossary.empty, [earlier], '「だって、しずくちゃん」');
     expect([for (final e in now.entries) e.source], ['しずく']);
   });
+
+  test('a glossary of version 6: katakana slang and sounds are no one', () {
+    // The owner's glossaries (2026-12-14): ジジイ = 지지이 (25 paragraphs of
+    // one book), ウルウル = 우루우루, パァッ = 파앗, each a person.
+    const katakanaNames = [
+      'アリサ', 'マーシャ', 'ミミミ', 'ミーミ', 'アヤノノ', 'ノノア', 'ネコクロ',
+      'ロッティー', 'シャル', 'クルル', 'リン', 'ユッキー', 'クッツー',
+    ];
+    final old = BookGlossary(
+      entries: [
+        for (final w in ['ジジイ', 'ウルウル', 'パァッ', 'キラキラ', 'ガタッ'])
+          _person(w),
+        for (final w in katakanaNames) _person(w),
+      ],
+      complete: true,
+      version: 6,
+    );
+    final now = upgradeGlossary(old, emptySurvey);
+    expect({for (final e in now.entries) e.source}, katakanaNames.toSet());
+  });
 }

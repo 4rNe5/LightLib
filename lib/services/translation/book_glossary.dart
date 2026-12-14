@@ -211,8 +211,10 @@ class BookGlossary {
   /// model. One of version 4 may list grammar as people (だって = 닷테,
   /// にした = 니시타, さんの = 산노); one of version 5 a name written one
   /// way in one volume of a series and another way in the next (エリフ
-  /// 에리프 / 엘리프), each volume keeping its own guess.
-  static const currentVersion = 6;
+  /// 에리프 / 엘리프), each volume keeping its own guess; one of version
+  /// 6 katakana slang or a sound as someone (ジジイ = 지지이, ウルウル =
+  /// 우루우루).
+  static const currentVersion = 7;
 
   /// The version this glossary was made as.
   final int version;
@@ -507,10 +509,17 @@ bool _grammarWord(String source) {
         _suffixWithParticle.hasMatch(source);
   }
   if (_katakanaOnly.hasMatch(source) && source.runes.length >= 3) {
-    return _grammarWords.contains(_hiragana(source));
+    return _grammarWords.contains(_hiragana(source)) ||
+        _katakanaSound.hasMatch(source);
   }
   return false;
 }
+
+/// A sound or a look said in katakana, never a name: a word said twice
+/// (ウルウル, キラキラ) or cut short (パァッ, ガタッ). A model reading the
+/// whole book listed ウルウル as someone (우루우루).
+final _katakanaSound =
+    RegExp(r'^([ァ-ヺー]{2,3})\1$|^[ァ-ヺー]+ッ$');
 
 /// How one is addressed by family name, or as someone's senior.
 const _formalHonorific = 'さん|先生|先輩|様|氏';
@@ -577,6 +586,10 @@ const _notNames = {
   // Pronouns a character says in katakana (an accent): ワタシ, アナタ.
   'ワタシ', 'アタシ', 'アナタ', 'アンタ', 'ボク', 'オレ', 'キミ', 'オマエ',
   'ワタクシ', 'ワシ',
+  // What someone is called in katakana slang: ジジイ (old man) came back
+  // a person, 지지이 in every paragraph of the book.
+  'ジジイ', 'ジジィ', 'ジジー', 'クソジジイ', 'ババア', 'ババァ', 'クソババア',
+  'オヤジ', 'ガキ', 'クソガキ', 'オッサン', 'オバサン', 'オッチャン',
   // Adverbs and everyday words written in kanji, which a model asked
   // one line at a time took for someone (流石 = 사스가).
   '流石', '勿論', '所謂', '矢張り', '兎に角', '折角', '一寸', '素敵', '結構',
