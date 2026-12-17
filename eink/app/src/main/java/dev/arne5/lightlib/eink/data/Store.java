@@ -49,15 +49,46 @@ public final class Store {
         }
     }
 
+    /** A page the reader marked: its place, and what to call it in the list. */
+    public static final class Bookmark {
+        public String cfi = "";
+        public double fraction;
+        /** The chapter it is in ("" for none). */
+        public String label = "";
+        public long at;
+
+        JSONObject toJson() throws JSONException {
+            return new JSONObject().put("cfi", cfi).put("fraction", fraction).put("label", label).put("at", at);
+        }
+
+        static Bookmark fromJson(JSONObject o) {
+            Bookmark b = new Bookmark();
+            b.cfi = o.optString("cfi", "");
+            b.fraction = o.optDouble("fraction", 0);
+            b.label = o.optString("label", "");
+            b.at = o.optLong("at", 0);
+            return b;
+        }
+    }
+
+    /** What a tap on the page's sides does. */
+    public static final int TAPS_EDGES = 0;
+    /** Either side turns on (one hand). */
+    public static final int TAPS_FORWARD = 1;
+    /** Taps only open the menu; the buttons turn. */
+    public static final int TAPS_OFF = 2;
+
     private static Store instance;
     private final Context context;
     private final SharedPreferences reading;
     private final SharedPreferences settings;
+    private final SharedPreferences bookmarks;
 
     private Store(Context context) {
         this.context = context.getApplicationContext();
         reading = this.context.getSharedPreferences("reading", Context.MODE_PRIVATE);
         settings = this.context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        bookmarks = this.context.getSharedPreferences("bookmarks", Context.MODE_PRIVATE);
     }
 
     public static synchronized Store get(Context context) {
@@ -228,6 +259,153 @@ public final class Store {
 
     public void setRuby(boolean on) {
         settings.edit().putBoolean("ruby", on).apply();
+    }
+
+    /** Text drawn heavier: a thin serif is faint on a panel. */
+    public boolean bold() {
+        return settings.getBoolean("bold", false);
+    }
+
+    public void setBold(boolean on) {
+        settings.edit().putBoolean("bold", on).apply();
+    }
+
+    /** Space after a paragraph, in tenths of a line (0: as the book has it). */
+    public int paragraphGap() {
+        return settings.getInt("paragraphGap", 0);
+    }
+
+    public void setParagraphGap(int tenths) {
+        settings.edit().putInt("paragraphGap", Math.max(0, Math.min(10, tenths))).apply();
+    }
+
+    /** Every how many turns the whole panel is cleared of ghosts (0: never; the device's own). */
+    public int refreshEvery() {
+        return settings.getInt("refreshEvery", 0);
+    }
+
+    public void setRefreshEvery(int pages) {
+        settings.edit().putInt("refreshEvery", Math.max(0, Math.min(50, pages))).apply();
+    }
+
+    /** {@link #TAPS_EDGES}, {@link #TAPS_FORWARD} or {@link #TAPS_OFF}. */
+    public int taps() {
+        int t = settings.getInt("taps", TAPS_EDGES);
+        return t < TAPS_EDGES || t > TAPS_OFF ? TAPS_EDGES : t;
+    }
+
+    public void setTaps(int taps) {
+        settings.edit().putInt("taps", taps).apply();
+    }
+
+    /** The page buttons turn the other way. */
+    public boolean keysSwapped() {
+        return settings.getBoolean("keysSwapped", false);
+    }
+
+    public void setKeysSwapped(boolean on) {
+        settings.edit().putBoolean("keysSwapped", on).apply();
+    }
+
+    /** The time and the battery over the page. */
+    public boolean statusLine() {
+        return settings.getBoolean("statusLine", true);
+    }
+
+    public void setStatusLine(boolean on) {
+        settings.edit().putBoolean("statusLine", on).apply();
+    }
+
+    // --- the shelf ------------------------------------------------------------
+
+    /** Covers three to a row with their titles. */
+    public static final int SHELF_LARGE = 0;
+    /** Four to a row, covers alone (the cover carries the title). */
+    public static final int SHELF_NORMAL = 1;
+    /** Five to a row, covers alone. */
+    public static final int SHELF_DENSE = 2;
+    /** One book to a line: a small cover, the title, the author, how far. */
+    public static final int SHELF_LIST = 3;
+
+    /** Five to a row unless the reader chose otherwise: the most books on one screen of a 6" panel. */
+    public int shelfView() {
+        int v = settings.getInt("shelfView", SHELF_DENSE);
+        return v < SHELF_LARGE || v > SHELF_LIST ? SHELF_DENSE : v;
+    }
+
+    public void setShelfView(int view) {
+        settings.edit().putInt("shelfView", view).apply();
+    }
+
+    /** Read last first. */
+    public static final int SORT_RECENT = 0;
+    public static final int SORT_TITLE = 1;
+    /** Added last first. */
+    public static final int SORT_ADDED = 2;
+
+    public int shelfSort() {
+        int v = settings.getInt("shelfSort", SORT_RECENT);
+        return v < SORT_RECENT || v > SORT_ADDED ? SORT_RECENT : v;
+    }
+
+    public void setShelfSort(int sort) {
+        settings.edit().putInt("shelfSort", sort).apply();
+    }
+
+    /** The book to go on with, as a card over the first screen. */
+    public boolean continueCard() {
+        return settings.getBoolean("continueCard", true);
+    }
+
+    public void setContinueCard(boolean on) {
+        settings.edit().putBoolean("continueCard", on).apply();
+    }
+
+    /** The books' files on this device: how many, how many bytes. */
+    public long[] booksOnDevice() {
+        long n = 0, bytes = 0;
+        File[] files = dir("books").listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!f.isFile()) continue;
+                n++;
+                bytes += f.length();
+            }
+        }
+        return new long[] {n, bytes};
+    }
+
+    // --- bookmarks ------------------------------------------------------------
+
+    /** A book's bookmarks, in the order of the book. */
+    public synchronized List<Bookmark> bookmarks(String md5) {
+        List<Bookmark> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(bookmarks.getString(md5, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null) out.add(Bookmark.fromJson(o));
+            }
+        } catch (JSONException ignored) {
+            // Unreadable: none.
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<Bookmark>() {
+            @Override
+            public int compare(Bookmark a, Bookmark b) {
+                return Double.compare(a.fraction, b.fraction);
+            }
+        });
+        return out;
+    }
+
+    public synchronized void setBookmarks(String md5, List<Bookmark> list) {
+        JSONArray a = new JSONArray();
+        try {
+            for (Bookmark b : list) a.put(b.toJson());
+        } catch (JSONException ignored) {
+            return;
+        }
+        bookmarks.edit().putString(md5, a.toString()).apply();
     }
 
     public long lastSync() {

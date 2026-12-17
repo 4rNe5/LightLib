@@ -37,9 +37,10 @@ import dev.arne5.lightlib.eink.net.Account;
 import dev.arne5.lightlib.eink.net.Remote;
 
 /**
- * 내 서재, as the phone app has it: a big title with the count, the book
- * read last as a card to go on with beside the numbers, chips to narrow
- * the shelf, and the covers in a grid. The account's books and those
+ * 내 서재, as the phone app has it: the title with the count, the book
+ * read last as a short card to go on with, chips to narrow the shelf and
+ * to choose its order and how close the books stand (three, four or five
+ * covers to a row, or a list), and the covers in a grid. The account's books and those
  * brought over USB (UsbImport); without an account (Store.offline) the
  * USB books alone. A tap opens a book (fetching it first when it is the
  * account's), a long press takes it off the device. The shelf turns a
@@ -73,6 +74,9 @@ public final class LibraryActivity extends Activity {
     /** Books whose file here is a translated copy brought over USB. */
     private final java.util.Set<String> translated = new java.util.HashSet<>();
     private Filter filter = Filter.ALL;
+    private TextView sortChip;
+    private TextView viewChip;
+    private static final int SETTINGS = 1;
     /** Where each screen starts in [shown]; the first may have the card. */
     private final List<Integer> pageStarts = new ArrayList<>();
     private int page;
@@ -93,16 +97,16 @@ public final class LibraryActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int side = Ui.dp(this, 18);
-        root.setPadding(side, Ui.dp(this, 20), side, Ui.dp(this, 12));
+        root.setPadding(side, Ui.dp(this, 12), side, Ui.dp(this, 8));
 
         // 내 서재 / 12권 · 3권 읽는 중                         [동기화] [메뉴]
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.addView(Ui.text(this, getString(R.string.library_title), 30, true));
-        count = Ui.oneLine(Ui.note(this, "", 15));
-        names.addView(count, Ui.margins(Ui.wrap(), this, 0, 6, 0, 0));
+        names.addView(Ui.text(this, getString(R.string.library_title), 26, true));
+        count = Ui.oneLine(Ui.note(this, "", 14));
+        names.addView(count, Ui.margins(Ui.wrap(), this, 0, 4, 0, 0));
         bar.addView(names, Ui.weight(1));
         if (linked) {
             syncButton = Ui.pill(this, getString(R.string.library_sync), false, new Runnable() {
@@ -120,20 +124,21 @@ public final class LibraryActivity extends Activity {
                 }
             }), Ui.margins(Ui.wrap(), this, 8, 0, 0, 0));
         }
-        bar.addView(Ui.pill(this, getString(R.string.library_more), false, new Runnable() {
+        bar.addView(Ui.pill(this, getString(R.string.library_settings), false, new Runnable() {
             @Override
             public void run() {
-                more();
+                startActivityForResult(new Intent(LibraryActivity.this, SettingsActivity.class), SETTINGS);
             }
         }), Ui.margins(Ui.wrap(), this, 8, 0, 0, 0));
         root.addView(bar);
 
         status = Ui.note(this, "", 14);
         status.setVisibility(View.GONE);
-        root.addView(status, Ui.margins(Ui.fill(), this, 0, 10, 0, 0));
+        root.addView(status, Ui.margins(Ui.fill(), this, 0, 8, 0, 0));
 
         // 전체 · 읽는 중 · 안 읽음 · 완독
         LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setGravity(Gravity.CENTER_VERTICAL);
         int[] labels = {R.string.library_filter_all, R.string.library_filter_reading, R.string.library_filter_unread, R.string.library_filter_done};
         for (int i = 0; i < labels.length; i++) {
             final Filter f = Filter.values()[i];
@@ -151,7 +156,30 @@ public final class LibraryActivity extends Activity {
             chips.add(chip);
             chipRow.addView(chip, Ui.margins(Ui.wrap(), this, 0, 0, 8, 0));
         }
-        root.addView(chipRow, Ui.margins(Ui.fill(), this, 0, 16, 0, 16));
+        // (A plain view asked to wrap takes all the height it is offered: one pixel.)
+        chipRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        // The order, and how close the books stand: a tap steps on.
+        sortChip = Ui.chip(this, "", false);
+        sortChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                store.setShelfSort((store.shelfSort() + 1) % 3);
+                page = 0;
+                showBooks();
+            }
+        });
+        chipRow.addView(sortChip, Ui.margins(Ui.wrap(), this, 0, 0, 8, 0));
+        viewChip = Ui.chip(this, "", false);
+        viewChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                store.setShelfView((store.shelfView() + 1) % 4);
+                page = 0;
+                showBooks();
+            }
+        });
+        chipRow.addView(viewChip, Ui.wrap());
+        root.addView(chipRow, Ui.margins(Ui.fill(), this, 0, 12, 0, 12));
 
         frame = new PageFrame(this);
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -167,6 +195,13 @@ public final class LibraryActivity extends Activity {
         foot.addView(prev);
         pageLabel = Ui.note(this, "", 15);
         pageLabel.setGravity(Gravity.CENTER);
+        pageLabel.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        pageLabel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooseScreen();
+            }
+        });
         foot.addView(pageLabel, Ui.weight(1));
         next = Ui.pill(this, getString(R.string.library_next) + "  ›", false, new Runnable() {
             @Override
@@ -175,7 +210,7 @@ public final class LibraryActivity extends Activity {
             }
         });
         foot.addView(next);
-        root.addView(foot, Ui.margins(Ui.fill(), this, 0, 12, 0, 0));
+        root.addView(foot, Ui.margins(Ui.fill(), this, 0, 8, 0, 0));
         setContentView(root);
     }
 
@@ -222,36 +257,49 @@ public final class LibraryActivity extends Activity {
         say(last > 0 ? getString(R.string.library_synced, DateFormat.getTimeFormat(this).format(new Date(last))) : "");
     }
 
-    private void more() {
-        List<String> labels = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
-        if (linked) {
-            labels.add(getString(R.string.library_usb));
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    takeUsb(true);
-                }
-            });
-            labels.add(getString(R.string.library_sign_out));
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    signOut();
-                }
-            });
-        } else {
-            labels.add(getString(R.string.library_link));
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    startActivity(new Intent(LibraryActivity.this, LinkActivity.class));
-                }
-            });
+    /** What the settings page asked for on its way back. */
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != SETTINGS) return;
+        switch (result) {
+            case SettingsActivity.DO_SYNC:
+                sync();
+                break;
+            case SettingsActivity.DO_USB:
+                takeUsb(true);
+                break;
+            case SettingsActivity.DO_SIGN_OUT:
+                signOut();
+                break;
+            case SettingsActivity.DO_LINK:
+                startActivity(new Intent(this, LinkActivity.class));
+                break;
+            default:
+                break;
         }
-        labels.add(getString(R.string.cancel));
-        actions.add(null);
-        Ui.menu(this, getString(R.string.library_more), labels, actions);
+    }
+
+    /** The screens of the shelf, to go to one. */
+    private void chooseScreen() {
+        int pages = pageStarts.size();
+        if (pages <= 1) return;
+        List<String> labels = new ArrayList<>();
+        List<Integer> depths = new ArrayList<>();
+        for (int i = 0; i < pages; i++) {
+            int from = pageStarts.get(i) + 1;
+            int to = i + 1 < pages ? pageStarts.get(i + 1) : shown.size();
+            labels.add(getString(R.string.library_page, i + 1, pages)
+                    + (to >= from ? "   ·   " + getString(R.string.library_screen_books, from, to) : ""));
+            depths.add(0);
+        }
+        Ui.choose(this, getString(R.string.library_screens), labels, depths, page, new Ui.ChooseListener() {
+            @Override
+            public void chose(int which) {
+                page = which;
+                render();
+            }
+        });
     }
 
     private void showBooks() {
@@ -263,15 +311,14 @@ public final class LibraryActivity extends Activity {
         for (Remote.Book b : linked ? store.allBooks() : store.usbBooks()) {
             if (b.format == null || b.format.equalsIgnoreCase("epub")) books.add(b);
         }
-        // What was read last first, then what came last.
-        final Map<String, Long> when = new HashMap<>();
-        for (Remote.Book b : books) when.put(b.md5, Math.max(store.reading(b.md5).at, b.addedAt));
-        Collections.sort(books, new Comparator<Remote.Book>() {
-            @Override
-            public int compare(Remote.Book a, Remote.Book b) {
-                return Long.compare(when.get(b.md5), when.get(a.md5));
-            }
-        });
+        sort(books, store.shelfSort());
+        sortChip.setText(getString(store.shelfSort() == Store.SORT_TITLE ? R.string.library_sort_title
+                : store.shelfSort() == Store.SORT_ADDED ? R.string.library_sort_added : R.string.library_sort_recent));
+        int view = store.shelfView();
+        viewChip.setText(getString(view == Store.SHELF_LARGE ? R.string.library_view_large
+                : view == Store.SHELF_DENSE ? R.string.library_view_dense
+                : view == Store.SHELF_LIST ? R.string.library_view_list : R.string.library_view_normal));
+        if (metrics != null && metrics.view != view) metrics = measureShelf();
         int reading = 0, done = 0;
         shown.clear();
         for (Remote.Book b : books) {
@@ -293,11 +340,35 @@ public final class LibraryActivity extends Activity {
         render();
     }
 
+    /** [order]: read last first (or added, for a book not read), by title, or added last first. */
+    private void sort(List<Remote.Book> list, int order) {
+        if (order == Store.SORT_TITLE) {
+            final java.text.Collator collator = java.text.Collator.getInstance();
+            Collections.sort(list, new Comparator<Remote.Book>() {
+                @Override
+                public int compare(Remote.Book a, Remote.Book b) {
+                    return collator.compare(title(a), title(b));
+                }
+            });
+            return;
+        }
+        final Map<String, Long> when = new HashMap<>();
+        for (Remote.Book b : list) {
+            when.put(b.md5, order == Store.SORT_ADDED ? b.addedAt : Math.max(store.reading(b.md5).at, b.addedAt));
+        }
+        Collections.sort(list, new Comparator<Remote.Book>() {
+            @Override
+            public int compare(Remote.Book a, Remote.Book b) {
+                return Long.compare(when.get(b.md5), when.get(a.md5));
+            }
+        });
+    }
+
     // --- screens of the shelf --------------------------------------------------
 
     /** The book to go on with: read last, begun, not finished, here. */
     private Remote.Book current() {
-        if (filter != Filter.ALL) return null;
+        if (filter != Filter.ALL || !store.continueCard()) return null;
         Remote.Book best = null;
         long at = -1;
         for (Remote.Book b : books) {
@@ -313,6 +384,7 @@ public final class LibraryActivity extends Activity {
 
     /** Sizes, from the frame's: columns, a tile's height, the card's. */
     private final class Metrics {
+        int view;
         int cols;
         int tileW;
         int coverH;
@@ -320,28 +392,70 @@ public final class LibraryActivity extends Activity {
         int gapX;
         int gapY;
         int heroH;
+        /** The first screen's, under the card: its covers may be cut shorter for a row of their own. */
+        int firstCoverH;
+        int firstTileH;
         int rows(int height) {
-            return Math.max(0, (height + gapY) / (tileH + gapY));
+            return rows(height, tileH);
+        }
+        int rows(int height, int tile) {
+            return Math.max(0, (height + gapY) / (tile + gapY));
         }
     }
 
+    /**
+     * The cover height that lets one more row into [height] than [m]'s
+     * covers do, if a cover need not be cut past COVER_RATIO_LEAST for
+     * it; else [m]'s own.
+     */
+    private int coverForOneMoreRow(Metrics m, int height, int coverH, int below) {
+        int rows = m.rows(height, coverH + below) + 1;
+        int shorter = (height + m.gapY) / rows - m.gapY - below;
+        return shorter >= Math.round(m.tileW * COVER_RATIO_LEAST) && shorter < coverH ? shorter : coverH;
+    }
+
     private Metrics metrics;
+
+    /** A cover's height over its width: a bunko's, and the least a cover may be cut to so one more row fits. */
+    private static final float COVER_RATIO = 1.42f;
+    private static final float COVER_RATIO_LEAST = 1.30f;
 
     private Metrics measureShelf() {
         int w = frame.getWidth(), h = frame.getHeight();
         if (w == 0 || h == 0) return null;
         Metrics m = new Metrics();
-        m.cols = w >= Ui.dp(this, 560) ? 4 : 3;
-        m.gapX = Ui.dp(this, 14);
-        m.gapY = Ui.dp(this, 18);
-        m.tileW = (w - m.gapX * (m.cols - 1)) / m.cols;
-        m.coverH = Math.round(m.tileW * 1.42f);
+        m.view = store.shelfView();
+        if (m.view == Store.SHELF_LIST) {
+            m.cols = 1;
+            m.gapX = 0;
+            m.gapY = 0;
+            m.tileW = w;
+            m.coverH = Ui.dp(this, 52);
+        } else {
+            m.cols = m.view == Store.SHELF_LARGE ? 3 : m.view == Store.SHELF_DENSE ? 5 : 4;
+            m.gapX = Ui.dp(this, m.view == Store.SHELF_LARGE ? 14 : 10);
+            m.gapY = Ui.dp(this, m.view == Store.SHELF_LARGE ? 18 : 12);
+            m.tileW = (w - m.gapX * (m.cols - 1)) / m.cols;
+            m.coverH = Math.round(m.tileW * COVER_RATIO);
+        }
         View probe = tile(null, m);
         probe.measure(View.MeasureSpec.makeMeasureSpec(m.tileW, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
         m.tileH = probe.getMeasuredHeight();
         View hero = hero(null, w);
         hero.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
-        m.heroH = hero.getMeasuredHeight() + Ui.dp(this, 20);
+        m.heroH = hero.getMeasuredHeight() + Ui.dp(this, 14);
+        m.firstCoverH = m.coverH;
+        m.firstTileH = m.tileH;
+        if (m.view != Store.SHELF_LIST) {
+            // One more row when the covers may be cut a little shorter for it (from the foot: the top has the
+            // title); the first screen, under the card, is reckoned on its own.
+            int below = m.tileH - m.coverH;
+            int full = m.coverH;
+            m.coverH = coverForOneMoreRow(m, h, full, below);
+            m.tileH = m.coverH + below;
+            m.firstCoverH = coverForOneMoreRow(m, h - m.heroH, full, below);
+            m.firstTileH = m.firstCoverH + below;
+        }
         metas.clear();
         return m;
     }
@@ -351,7 +465,7 @@ public final class LibraryActivity extends Activity {
         if (metrics == null) return;
         int perScreen = Math.max(1, metrics.rows(frame.getHeight())) * metrics.cols;
         int first = current() != null
-                ? metrics.rows(frame.getHeight() - metrics.heroH) * metrics.cols
+                ? metrics.rows(frame.getHeight() - metrics.heroH, metrics.firstTileH) * metrics.cols
                 : perScreen;
         pageStarts.add(0);
         int at = first;
@@ -382,8 +496,14 @@ public final class LibraryActivity extends Activity {
         int from = pageStarts.get(page);
         int to = page + 1 < pageStarts.size() ? pageStarts.get(page + 1) : shown.size();
         Remote.Book cur = page == 0 ? current() : null;
+        // Under the card the covers may be of the first screen's height.
+        int coverH = metrics.coverH, tileH = metrics.tileH;
         if (cur != null) {
-            col.addView(hero(cur, frame.getWidth()), Ui.margins(Ui.fill(), this, 0, 0, 0, 20));
+            metrics.coverH = metrics.firstCoverH;
+            metrics.tileH = metrics.firstTileH;
+        }
+        if (cur != null) {
+            col.addView(hero(cur, frame.getWidth()), Ui.margins(Ui.fill(), this, 0, 0, 0, 14));
             if (pageStarts.size() > 1 && pageStarts.get(1) == 0) to = from; // the card alone
         }
         LinearLayout row = null;
@@ -393,10 +513,12 @@ public final class LibraryActivity extends Activity {
                 col.addView(row, Ui.margins(Ui.fill(), this, 0, i == from ? 0 : 0, 0, 0));
                 if (i != from) ((LinearLayout.LayoutParams) row.getLayoutParams()).topMargin = metrics.gapY;
             }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(metrics.tileW, ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(metrics.tileW, metrics.tileH);
             if ((i - from) % metrics.cols != 0) lp.leftMargin = metrics.gapX;
             row.addView(tile(shown.get(i), metrics), lp);
         }
+        metrics.coverH = coverH;
+        metrics.tileH = tileH;
         updateFoot();
     }
 
@@ -435,25 +557,30 @@ public final class LibraryActivity extends Activity {
         render();
     }
 
-    /** The card of the book to go on with, and the numbers beside it. */
+    /**
+     * The card of the book to go on with: a small cover, the title, how
+     * far. Short, so the shelf under it keeps its rows (the numbers are in
+     * the line under the title).
+     */
     private View hero(final Remote.Book b, int width) {
-        LinearLayout line = new LinearLayout(this);
         LinearLayout card = Ui.card(this, false);
-        int coverW = Ui.dp(this, 96);
-        CoverView cover = new CoverView(this, 8);
-        cover.set(b == null ? null : cover(b.md5, coverW, Math.round(coverW * 1.42f)), b == null ? "" : title(b));
-        card.addView(cover, new LinearLayout.LayoutParams(coverW, Math.round(coverW * 1.42f)));
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Ui.dp(this, 10);
+        card.setPadding(pad, pad, Ui.dp(this, 14), pad);
+        int coverW = Ui.dp(this, 46);
+        int coverH = Math.round(coverW * COVER_RATIO);
+        CoverView cover = new CoverView(this, 6);
+        cover.set(b == null ? null : cover(b.md5, coverW, coverH), b == null ? "" : title(b));
+        card.addView(cover, new LinearLayout.LayoutParams(coverW, coverH));
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
-        text.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        text.addView(Ui.tag(this, "▶ " + getString(R.string.library_continue)), Ui.wrap());
-        TextView t = Ui.text(this, b == null ? "" : title(b), 19, true);
-        t.setMaxLines(2);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setLineSpacing(0, 1.12f);
-        text.addView(t, Ui.margins(Ui.fill(), this, 0, 10, 0, 0));
-        TextView a = Ui.oneLine(Ui.note(this, b == null || b.author == null ? "" : b.author, 14));
-        text.addView(a, Ui.margins(Ui.fill(), this, 0, 6, 0, 0));
+        text.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(Ui.tag(this, "▶ " + getString(R.string.library_continue)), Ui.wrap());
+        TextView t = Ui.oneLine(Ui.text(this, b == null ? "" : title(b), 17, true));
+        top.addView(t, Ui.margins(Ui.weight(1), this, 10, 0, 0, 0));
+        text.addView(top, Ui.fill());
         double f = b == null ? 0 : store.reading(b.md5).fraction;
         LinearLayout prog = new LinearLayout(this);
         prog.setGravity(Gravity.CENTER_VERTICAL);
@@ -462,8 +589,7 @@ public final class LibraryActivity extends Activity {
         prog.addView(bar, new LinearLayout.LayoutParams(0, Ui.dp(this, 6), 1));
         TextView pct = Ui.text(this, Math.round(f * 100) + "%", 15, true);
         prog.addView(pct, Ui.margins(Ui.wrap(), this, 10, 0, 0, 0));
-        text.addView(prog, Ui.margins(Ui.fill(), this, 0, 10, 0, 0));
-        // As tall as it needs: a title on two lines would push the bar out of a card held to the cover's height.
+        text.addView(prog, Ui.margins(Ui.fill(), this, 0, 12, 0, 0));
         card.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (b != null) {
             card.setOnClickListener(new View.OnClickListener() {
@@ -473,28 +599,7 @@ public final class LibraryActivity extends Activity {
                 }
             });
         }
-        boolean numbers = width >= Ui.dp(this, 440);
-        line.addView(card, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, numbers ? 2.2f : 1));
-        if (numbers) {
-            // 12 / 권 · 1권 완독 - the phone's tile of numbers.
-            LinearLayout stats = Ui.card(this, true);
-            stats.setGravity(Gravity.BOTTOM);
-            int done = 0, reading = 0;
-            for (Remote.Book x : books) {
-                Store.Reading r = store.reading(x.md5);
-                if (r.completed) done++;
-                else if (r.fraction > 0) reading++;
-            }
-            stats.addView(Ui.text(this, String.valueOf(books.size()), 34, true));
-            stats.addView(Ui.note(this, getString(R.string.library_stat_books), 14), Ui.margins(Ui.wrap(), this, 0, 4, 0, 0));
-            // "0권 완독" says nothing: what is being read, until something is finished.
-            String said = done > 0 ? getString(R.string.library_count_done, done) : getString(R.string.library_count_reading, reading);
-            stats.addView(Ui.text(this, said, 14, true), Ui.margins(Ui.wrap(), this, 0, 10, 0, 0));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            lp.leftMargin = Ui.dp(this, 12);
-            line.addView(stats, lp);
-        }
-        return line;
+        return card;
     }
 
     /** What a tile says under its title: how far, or where the file is. */
@@ -504,36 +609,8 @@ public final class LibraryActivity extends Activity {
     }
 
     private View tile(final Remote.Book b, Metrics m) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout coverBox = new FrameLayout(this);
-        CoverView cover = new CoverView(this, 8);
-        cover.set(b == null ? null : cover(b.md5, m.tileW, m.coverH), b == null ? "" : title(b));
-        coverBox.addView(cover, new FrameLayout.LayoutParams(m.tileW, m.coverH));
-        if (b != null && translated.contains(b.md5) && store.bookFile(b.md5).exists()) {
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM | Gravity.LEFT);
-            lp.setMargins(Ui.dp(this, 6), 0, 0, Ui.dp(this, 6));
-            coverBox.addView(Ui.tag(this, getString(R.string.library_translated)), lp);
-        }
-        box.addView(coverBox);
-        TextView t = Ui.text(this, b == null ? "가\n가" : title(b), 14, true);
-        t.setLines(2);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setLineSpacing(0, 1.1f);
-        box.addView(t, Ui.margins(Ui.fill(), this, 0, 8, 0, 0));
-        LinearLayout line = new LinearLayout(this);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setMinimumHeight(Ui.dp(this, 18));
-        Meta meta = new Meta();
-        meta.bar = new BarView(this);
-        line.addView(meta.bar, Ui.margins(new LinearLayout.LayoutParams(0, Ui.dp(this, 4), 1), this, 0, 0, 8, 0));
-        meta.words = Ui.oneLine(Ui.note(this, "", 12));
-        line.addView(meta.words, Ui.wrap());
-        box.addView(line, Ui.margins(Ui.fill(), this, 0, 6, 0, 0));
+        View box = m.view == Store.SHELF_LIST ? listRow(b, m) : gridTile(b, m);
         if (b == null) return box;
-        metas.put(b.md5, meta);
-        bindMeta(b.md5, meta);
         box.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -548,6 +625,86 @@ public final class LibraryActivity extends Activity {
             }
         });
         return box;
+    }
+
+    /** A cover, the title under it in the large view (the cover carries it in the others), how far. */
+    private View gridTile(Remote.Book b, Metrics m) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout coverBox = new FrameLayout(this);
+        CoverView cover = new CoverView(this, m.view == Store.SHELF_DENSE ? 6 : 8);
+        cover.set(b == null ? null : cover(b.md5, m.tileW, m.coverH), b == null ? "" : title(b));
+        coverBox.addView(cover, new FrameLayout.LayoutParams(m.tileW, m.coverH));
+        if (b != null && translated.contains(b.md5) && store.bookFile(b.md5).exists()) {
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM | Gravity.LEFT);
+            lp.setMargins(Ui.dp(this, 5), 0, 0, Ui.dp(this, 5));
+            coverBox.addView(Ui.tag(this, getString(R.string.library_translated)), lp);
+        }
+        box.addView(coverBox);
+        if (m.view == Store.SHELF_LARGE) {
+            TextView t = Ui.text(this, b == null ? "가\n가" : title(b), 14, true);
+            t.setLines(2);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setLineSpacing(0, 1.1f);
+            box.addView(t, Ui.margins(Ui.fill(), this, 0, 8, 0, 0));
+        }
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(Ui.dp(this, 16));
+        Meta meta = new Meta();
+        meta.bar = new BarView(this);
+        line.addView(meta.bar, Ui.margins(new LinearLayout.LayoutParams(0, Ui.dp(this, 4), 1), this, 0, 0, 6, 0));
+        meta.words = Ui.oneLine(Ui.note(this, "", m.view == Store.SHELF_DENSE ? 11 : 12));
+        line.addView(meta.words, Ui.wrap());
+        box.addView(line, Ui.margins(Ui.fill(), this, 0, m.view == Store.SHELF_LARGE ? 6 : 5, 0, 0));
+        if (b != null) {
+            metas.put(b.md5, meta);
+            bindMeta(b.md5, meta);
+        }
+        return box;
+    }
+
+    /** One book to a line: a small cover, the title and the author, how far on the right, a rule under it. */
+    private View listRow(Remote.Book b, Metrics m) {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        int coverW = Math.round(m.coverH / COVER_RATIO);
+        CoverView cover = new CoverView(this, 4);
+        cover.set(b == null ? null : cover(b.md5, coverW, m.coverH), "");
+        row.addView(cover, new LinearLayout.LayoutParams(coverW, m.coverH));
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 10), 0);
+        String name = b == null ? "가" : title(b);
+        if (b != null && translated.contains(b.md5) && store.bookFile(b.md5).exists()) {
+            name = name + "  · " + getString(R.string.library_translated);
+        }
+        text.addView(Ui.oneLine(Ui.text(this, name, 16, true)));
+        text.addView(Ui.oneLine(Ui.note(this, b == null || b.author == null || b.author.isEmpty() ? " " : b.author, 13)),
+                Ui.margins(Ui.fill(), this, 0, 4, 0, 0));
+        row.addView(text, Ui.weight(1));
+        Meta meta = new Meta();
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.RIGHT);
+        meta.words = Ui.oneLine(Ui.note(this, "", 13));
+        right.addView(meta.words, Ui.wrap());
+        meta.bar = new BarView(this);
+        right.addView(meta.bar, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 4)), this, 0, 6, 0, 0));
+        row.addView(right, new LinearLayout.LayoutParams(Ui.dp(this, 76), ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(row);
+        View rule = new View(this);
+        rule.setBackgroundColor(Ui.RULE);
+        outer.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        if (b != null) {
+            metas.put(b.md5, meta);
+            bindMeta(b.md5, meta);
+        }
+        return outer;
     }
 
     private void bindMeta(String md5, Meta meta) {

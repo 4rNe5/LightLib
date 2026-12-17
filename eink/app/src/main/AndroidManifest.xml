@@ -32,6 +32,11 @@
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
             android:name=".ui.ReaderActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />

@@ -28,6 +28,13 @@ public final class PageView extends View {
     private final Rect target = new Rect();
     private Bitmap cached;
     private String cachedPath;
+    /** Over the page: the time on the left, the battery on the right ("" for no line). */
+    private String statusLeft = "";
+    private String statusRight = "";
+    /** The panel shows black for a moment: what was left of earlier pages goes with it. */
+    private boolean flashing;
+    /** How long the black stays: long enough for the panel to draw it, not to be read. */
+    private static final long FLASH_MS = 260;
 
     public PageView(Context context) {
         super(context);
@@ -43,6 +50,35 @@ public final class PageView extends View {
         marginX = x;
         marginTop = top;
         this.rubyRoom = rubyRoom;
+    }
+
+    /** The line over the page: [left] (the time) and [right] (the battery); both empty, none. */
+    public void setStatus(String left, String right) {
+        statusLeft = left == null ? "" : left;
+        statusRight = right == null ? "" : right;
+    }
+
+    /** The height of the line over the page (the same as the foot's). */
+    public int headerHeight() {
+        return footerHeight();
+    }
+
+    /**
+     * Clears the panel: the whole screen black, then the page again. A
+     * panel updated a little at a time keeps traces of earlier pages; a
+     * change of every pixel makes the controller redraw all of it, which
+     * is what the reader's own "refresh" does on most of these devices.
+     */
+    public void flash() {
+        flashing = true;
+        invalidate();
+        postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                flashing = false;
+                invalidate();
+            }
+        }, FLASH_MS);
     }
 
     /** The height of the line at the foot (kept out of the pages). */
@@ -66,7 +102,20 @@ public final class PageView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (flashing) {
+            canvas.drawColor(0xFF000000);
+            return;
+        }
         canvas.drawColor(0xFFFFFFFF);
+        if (!statusLeft.isEmpty() || !statusRight.isEmpty()) {
+            Paint.FontMetrics m = footPaint.getFontMetrics();
+            float y = headerHeight() / 2f + (-m.ascent - m.descent) / 2;
+            int x = Math.max(marginX, Math.round(16 * getResources().getDisplayMetrics().density));
+            if (!statusLeft.isEmpty()) canvas.drawText(statusLeft, x, y, footPaint);
+            if (!statusRight.isEmpty()) {
+                canvas.drawText(statusRight, getWidth() - x - footPaint.measureText(statusRight), y, footPaint);
+            }
+        }
         if (page != null) {
             for (Pager.Slice s : page.slices) {
                 if (s.layout != null) {
