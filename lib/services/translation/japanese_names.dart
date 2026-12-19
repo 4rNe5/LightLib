@@ -6,10 +6,15 @@
 /// A common noun a proper name ends in: its kanji, how it is read there,
 /// and the Korean word. The part before it is the name itself.
 class NameSuffix {
-  const NameSuffix(this.kanji, this.readings, this.korean);
+  const NameSuffix(this.kanji, this.readings, this.korean,
+      {this.ofPeople = false});
   final String kanji;
   final List<String> readings;
   final String korean;
+
+  /// Ends a person's name too (不夜城家 = 후야조 가, a family). The others
+  /// end only a place's: a person called 不夜城 is 후야조, not 후야성.
+  final bool ofPeople;
 }
 
 /// Longest first where one ends in another (高等学校 before 学校).
@@ -36,14 +41,27 @@ const nameSuffixes = [
   NameSuffix('区', ['く'], '구'),
   NameSuffix('湖', ['こ'], '호'),
   NameSuffix('城', ['じょう'], '성'),
+  // (島 read しま stays a name: 江ノ島 에노시마.)
+  NameSuffix('島', ['とう'], '섬'),
+  NameSuffix('邸', ['てい'], '저택'),
+  NameSuffix('訓練所', ['くんれんじょ', 'くんれんしょ'], '훈련소'),
+  NameSuffix('研究所', ['けんきゅうじょ', 'けんきゅうしょ'], '연구소'),
+  NameSuffix('事務所', ['じむしょ'], '사무소'),
+  // A family: 羽切家 하기리케 was its reading spelled.
+  NameSuffix('本家', ['ほんけ'], '본가', ofPeople: true),
+  NameSuffix('分家', ['ぶんけ'], '분가', ofPeople: true),
+  NameSuffix('家', ['け'], '가', ofPeople: true),
 ];
 
 /// [source] read [reading] as a name and the common noun it ends in, or
-/// null when it ends in none (or is nothing but the noun).
+/// null when it ends in none (or is nothing but the noun). A [person]'s
+/// name ends only in a family's noun ([NameSuffix.ofPeople]).
 ({String reading, String korean})? splitNameSuffix(
-    String source, String reading) {
+    String source, String reading,
+    {bool person = false}) {
   for (final s in nameSuffixes) {
     if (!source.endsWith(s.kanji) || source.length == s.kanji.length) continue;
+    if (person && !s.ofPeople) continue;
     for (final r in s.readings) {
       if (reading.endsWith(r) && reading.length > r.length) {
         return (

@@ -8,6 +8,7 @@
 
 // Dart imports:
 import 'dart:convert';
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 // Project imports:
@@ -218,7 +219,16 @@ class BookGlossary {
   /// (`redoStaleSpellings`); version 9 a full name still starting with
   /// its family name's old form (新条咲奈 신지요 사키나 beside 新条 신조),
   /// and the same look again with a wider net.
-  static const currentVersion = 9;
+  /// Version 10: a place keeps the engine's translation where the book
+  /// gives it a reading (庭園 정원, not 테이엔), a person's name takes no
+  /// place's noun (不夜城 후야조, not 후야성) and a family's does (羽切家
+  /// 하기리 가), a word in brackets is the word (〈庭園〉), a name cut at
+  /// its start (夜城瑠璃), a role before a name (後輩彩禍) and an
+  /// interjection in kanji (嗚呼) are no entries, and a person's names
+  /// agree (羽切臣虎 하기리 오미토라 beside 羽切 하기리, 하기리 나츠미 with
+  /// its space, エルルカ・フレエラ in two words, ときわこたろう the
+  /// person it reads).
+  static const currentVersion = 10;
 
   /// The version this glossary was made as.
   final int version;
@@ -414,8 +424,10 @@ class GlossaryCandidate {
 
 final _kanjiOnly = RegExp(r'^[一-鿿々]+$');
 final _smallKanaForCount = RegExp('[ゃゅょャュョぁぃぅぇぉァィゥェォ]');
-final _honorificName = RegExp(
-    r'([一-鿿々]{1,4}|[ァ-ヴー]{2,8})(?=さん|くん|君|ちゃん|先輩|先生|様|さま|氏|殿)');
+// (From where the word starts: 4 kanji at most, and no look back, took
+// 夜城瑠璃 of 不夜城瑠璃さん, 遠崎彩禍 of 久遠崎彩禍さん.)
+final _honorificName = RegExp(r'((?<![一-鿿々])[一-鿿々]{1,6}|'
+    r'(?<![ァ-ヴー])[ァ-ヴー]{2,8})(?=さん|くん|君|ちゃん|先輩|先生|様|さま|氏|殿)');
 final _katakanaWord = RegExp(r'[ァ-ヴ][ァ-ヴー]{2,9}');
 
 /// A name written in hiragana (しずく) shows only by how it is used: it
@@ -598,6 +610,13 @@ const _notNames = {
   // one line at a time took for someone (流石 = 사스가).
   '流石', '勿論', '所謂', '矢張り', '兎に角', '折角', '一寸', '素敵', '結構',
   '大丈夫', '普通', '本当', '当然', '一応', '全然', '絶対',
+  // Interjections and adverbs written in kanji with a reading, which a
+  // book's furigana made candidates: 嗚呼 = 아아 a person in four
+  // volumes, 如何 이카, 重畳 (ちょうじょう, "splendid") a term 초조.
+  '嗚呼', '如何', '何故', '何処', '此処', '其処', '彼処', '成程', '只今', '一体',
+  '何卒', '是非', '左様', '然様', '斯様', '重畳', '御免', '上等', '天晴',
+  // What someone is to another (愛弟子 = 마나데시).
+  '愛弟子', '弟子', '当主', 'メイド', '執事', '従者', '侍女', '配信者',
 };
 
 // What follows a name: a particle, punctuation, an honorific. A verb or
@@ -851,13 +870,14 @@ List<String> readingVariants(String reading) {
 /// matches [engine] (an engine's Korean for it) among those the furigana
 /// may stand for ([readingVariants]) - the same sound first, then one
 /// that is near it; otherwise the reading as written.
-String spellReading(String source, String reading, String? engine) {
-  final literal = spellName(source, reading);
+String spellReading(String source, String reading, String? engine,
+    {bool person = false}) {
+  final literal = spellName(source, reading, person: person);
   final bare = engine?.replaceAll(' ', '') ?? '';
   if (bare.isEmpty || !_hangul.hasMatch(bare)) return literal;
   final spelled = [
     for (final v in readingVariants(_hiragana(reading)))
-      spellName(source, v),
+      spellName(source, v, person: person),
   ];
   for (final s in spelled) {
     if (s.replaceAll(' ', '') == bare) return s;
@@ -869,10 +889,10 @@ String spellReading(String source, String reading, String? engine) {
   return literal;
 }
 
-String spellName(String source, String reading) {
+String spellName(String source, String reading, {bool person = false}) {
   final known = japanPlaceNames[source];
   if (known != null) return known;
-  final cut = splitNameSuffix(source, _hiragana(reading));
+  final cut = splitNameSuffix(source, _hiragana(reading), person: person);
   if (cut != null) return '${kanaToHangul(cut.reading)} ${cut.korean}';
   return kanaToHangul(reading);
 }
@@ -1092,8 +1112,8 @@ Read this part of the book and list every proper name and every special term the
 For each one give:
 - src: exactly as it is written in the text.
 - reading: how it is read, in hiragana (for a word written in katakana, the katakana itself). Read a name the way the text's own furigana or the story shows; where nothing shows it, the most usual reading.
-- kind: person, nickname, place, organisation, item, skill or term.
-- ko: the Korean. A person's or place's name by its reading in Hangul (石井和希 → 이시이 카즈키, 風宮 → 카자미야), without long vowels (ゆうな → 유나); a common noun at the end of a name translated (栄華高校 → 에이가 고등학교, 桜駅 → 사쿠라 역); a foreign name as Korean writes it (シャーロット → 샬럿); an item, skill, spell or term by its natural Korean.
+- kind: person, nickname, place, organisation, item, skill or term. A publisher or its imprint, a product, a game or the title of a work is a term, not a place.
+- ko: the Korean. A person's or place's name by its reading in Hangul (石井和希 → 이시이 카즈키, 風宮 → 카자미야), without long vowels (ゆうな → 유나); a common noun at the end of a name translated (栄華高校 → 에이가 고등학교, 桜駅 → 사쿠라 역, 羽切家 → 하기리 가); a place called by an ordinary word by its meaning (庭園 → 정원, 喫茶店 → 찻집); a foreign name as Korean writes it (シャーロット → 샬럿); an item, skill, spell or term by its natural Korean.
 - gender: male or female for a person the text shows to be one, otherwise -.
 - speech: for a person who speaks, polite or casual and their tone in two or three words (polite, gentle); otherwise -.""";
 
@@ -1152,7 +1172,8 @@ List<GlossaryEntry> parseBookAnalysis(
     if (list is! List) continue;
     for (final raw in list) {
       if (raw is! Map) continue;
-      final src = '${raw['src'] ?? ''}'.trim();
+      // (〈庭園〉 is 庭園: one entry, one Korean.)
+      final src = glossarySource('${raw['src'] ?? ''}');
       if (src.isEmpty || src.runes.length > 12 || out.containsKey(src)) {
         continue;
       }
@@ -1195,7 +1216,12 @@ List<GlossaryEntry> parseBookAnalysis(
         // (Its Korean is a translation; the reading tells nothing.)
         target = usable ? ko.replaceAll(RegExp(r'\s+'), ' ') : null;
       } else if (kind != GlossaryKind.term) {
-        final written = c == null ? null : _nameFromBook(c, usable ? ko : null);
+        final engineKo = usable ? ko : null;
+        final written = c == null
+            ? null
+            : kind == GlossaryKind.person
+                ? _nameFromBook(c, engineKo, true)
+                : _placeFromBook(c, engineKo);
         if (written != null) {
           target = written;
         } else if (_hiraganaOnly.hasMatch(src)) {
@@ -1208,11 +1234,12 @@ List<GlossaryEntry> parseBookAnalysis(
           // that sound too. Where that is a translation (宿直室 → 숙직실,
           // not 슈쿠초쿠시츠; a nickname that is an ordinary word), its
           // Korean stands - a place's as a term's, it is no name.
-          final spelled = spellName(src, reading);
+          final person = kind == GlossaryKind.person;
+          final spelled = spellName(src, reading, person: person);
           final bare = ko.replaceAll(' ', '');
           // (A school's or a station's name is its first part: 栄華 of
           // 栄華高校, whatever word the engine has for 高校.)
-          final ending = splitNameSuffix(src, reading);
+          final ending = splitNameSuffix(src, reading, person: person);
           final alike = ending == null
               ? _soundsLike(bare, spelled.replaceAll(' ', ''))
               : _startsLike(bare, kanaToHangul(ending.reading));
@@ -1290,7 +1317,11 @@ List<GlossaryEntry> parseBookAnalysis(
     family ??= cut.contains(e.source) ? '' : null;
     if (family != null) out[e.source] = e.copyWith(family: () => family);
   }
+  _dropRoleNames(out);
+  _dropFragments(out, text);
   _onePersonOneSpelling(out, candidates);
+  _namesAgree(out);
+  _partsAgree(out);
   return out.values.toList();
 }
 
@@ -1501,7 +1532,8 @@ BookGlossary inheritSeries(
       final mine = entries[source]!;
       if (mine.edited) continue;
       final pick = _seriesForm(source, added.contains(source) ? null : mine,
-          before, after);
+          before, after,
+          version: glossary.version);
       if (pick == null || pick.target == mine.target) continue;
       // (The reader's word is the reader's here too, as an edit passed
       // on is; and a word is one kind of word across the series.)
@@ -1513,7 +1545,21 @@ BookGlossary inheritSeries(
       changed = true;
     }
   }
-  if (_partsAgree(entries)) changed = true;
+  // (Each run settles these the same way: so only what they change.)
+  final settled = Map.of(entries);
+  _mergeBracketed(entries);
+  _namesAgree(entries);
+  _partsAgree(entries);
+  if (entries.length != settled.length ||
+      entries.entries.any((e) {
+        final was = settled[e.key];
+        return was == null ||
+            was.target != e.value.target ||
+            was.kind != e.value.kind ||
+            was.family != e.value.family;
+      })) {
+    changed = true;
+  }
   // How two people speak to each other carries over where this volume
   // does not say.
   final pairs = [...glossary.speech];
@@ -1540,47 +1586,60 @@ BookGlossary inheritSeries(
 /// reading as written; else the form most volumes have; else the
 /// earliest volume's. Null when no volume has it.
 GlossaryEntry? _seriesForm(String source, GlossaryEntry? mine,
-    List<BookGlossary> before, List<BookGlossary> after) {
-  final found = <(GlossaryEntry, int)>[];
-  void add(GlossaryEntry? e, int at) {
+    List<BookGlossary> before, List<BookGlossary> after,
+    {int version = BookGlossary.currentVersion}) {
+  final found = <(GlossaryEntry, int, int)>[];
+  void add(GlossaryEntry? e, int at, int made) {
     if (e == null || e.target.trim().isEmpty) return;
     if (!e.edited && _neverAName(e.source)) return;
-    found.add((e, at));
+    found.add((e, at, made));
   }
 
   GlossaryEntry? of(BookGlossary g) =>
       g.entries.where((e) => e.source == source).firstOrNull;
   for (var i = 0; i < before.length; i++) {
-    add(of(before[i]), i);
+    add(of(before[i]), i, before[i].version);
   }
-  add(mine, before.length);
+  add(mine, before.length, version);
   for (var i = 0; i < after.length; i++) {
-    add(of(after[i]), before.length + 1 + i);
+    add(of(after[i]), before.length + 1 + i, after[i].version);
   }
   if (found.isEmpty) return null;
+  // A volume set right by newer rules outweighs those not gone through
+  // yet: the library's volumes are upgraded in order, and the first one
+  // set right (庭園 정원) was outvoted by the four still spelling it
+  // (테이엔).
+  if (!found.any((f) => f.$1.edited)) {
+    final newest = found.map((f) => f.$3).reduce(max);
+    found.retainWhere((f) => f.$3 == newest);
+  }
   final votes = <String, int>{};
-  for (final (e, _) in found) {
+  for (final (e, _, _) in found) {
     votes[e.target] = (votes[e.target] ?? 0) + 1;
   }
   final readings = {
-    for (final (e, _) in found)
+    for (final (e, _, _) in found)
       if (e.reading != null && e.reading!.isNotEmpty) _hiragana(e.reading!),
   };
   final asWritten = {
-    for (final r in readings) spellName(source, r).replaceAll(' ', ''),
+    for (final r in readings)
+      spellName(source, r, person: true).replaceAll(' ', ''),
   };
   final readSmall = <String>{
     for (final r in readings)
       for (final v in readingVariants(r).skip(1))
-        if (spellName(source, v) != spellName(source, r))
-          spellName(source, v).replaceAll(' ', ''),
+        if (spellName(source, v, person: true) !=
+            spellName(source, r, person: true))
+          spellName(source, v, person: true).replaceAll(' ', ''),
   };
   int spelled(GlossaryEntry e) {
+    // (A place or a term may be a translation: no reading outweighs it.)
+    if (e.kind != GlossaryKind.person) return 0;
     final bare = e.target.replaceAll(' ', '');
     return readSmall.contains(bare) ? 2 : asWritten.contains(bare) ? 1 : 0;
   }
 
-  int rank((GlossaryEntry, int) a, (GlossaryEntry, int) b) {
+  int rank((GlossaryEntry, int, int) a, (GlossaryEntry, int, int) b) {
     int flag(bool x, bool y) => (x ? 1 : 0) - (y ? 1 : 0);
     final edited = flag(a.$1.edited, b.$1.edited);
     if (edited != 0) return edited;
@@ -1692,15 +1751,18 @@ List<GlossaryEntry> parseGlossaryAnswer(
         ? speechText.toLowerCase()
         : null;
     if (resolvedKind != GlossaryKind.term) {
-      final written = _nameFromBook(c, target);
+      final person = resolvedKind == GlossaryKind.person;
+      final written = _nameFromBook(c, target, person);
       if (written != null) {
         // The book says how it is read: that, written the one way names
         // are written here, and not the model's own spelling of it
         // (유우나 for ゆうな, 에이카 for えいが). Where the model spells
         // it the same, the space it put between family and given name
         // comes along ([tidyNames] keeps it only where the book shows
-        // two names).
-        if (target.replaceAll(' ', '') != written.replaceAll(' ', '')) {
+        // two names). A place the engine translated (庭園 정원) keeps
+        // its translation.
+        if ((person || _readAsWritten(c, target, written)) &&
+            target.replaceAll(' ', '') != written.replaceAll(' ', '')) {
           target = written;
         }
       } else if (c.reading != null) {
@@ -1759,15 +1821,47 @@ final _hiraganaOnly = RegExp(r'^[ぁ-ゖー]+$');
 /// Given [engine] - the Korean an engine wrote for the word - the
 /// reading that matches it is spelled ([readingVariants]); without one,
 /// or when none matches, the reading as written.
-String? _nameFromBook(GlossaryCandidate c, [String? engine]) {
+String? _nameFromBook(GlossaryCandidate c,
+    [String? engine, bool person = false]) {
   final reading = c.reading;
   if (reading != null && _hiraganaOnly.hasMatch(reading)) {
-    return spellReading(c.source, reading, engine);
+    return spellReading(c.source, reading, engine, person: person);
   }
   if (reading == null && _hiraganaOnly.hasMatch(c.source)) {
     return kanaToHangul(c.source);
   }
   return null;
+}
+
+/// Whether [engine] - an engine's Korean for [c] - is the sound of
+/// [written], the word as the book reads it (no Korean to go by: yes).
+/// A place named by an ordinary word is translated: spelled from its
+/// furigana, 庭園 (〈庭園〉 = 정원 in the same book) read 테이엔, 喫茶店
+/// 킷사텐, 廊下 로카.
+bool _readAsWritten(GlossaryCandidate c, String? engine, String written) {
+  final bare = engine?.replaceAll(' ', '') ?? '';
+  if (bare.isEmpty || !_hangul.hasMatch(bare) || _foreign.hasMatch(bare)) {
+    return true;
+  }
+  final spelled = written.replaceAll(' ', '');
+  if (bare == spelled) return true;
+  final reading = c.reading;
+  final ending = reading == null
+      ? null
+      : splitNameSuffix(c.source, _hiragana(reading));
+  return ending == null
+      ? _soundsLike(bare, spelled)
+      : _startsLike(bare, kanaToHangul(ending.reading));
+}
+
+/// A place's Korean from the book: spelled as [_nameFromBook] does where
+/// [engine]'s Korean is that sound; null where it is a translation, which
+/// stands.
+String? _placeFromBook(GlossaryCandidate c, String? engine) {
+  final written = _nameFromBook(c, engine);
+  return written != null && _readAsWritten(c, engine, written)
+      ? written
+      : null;
 }
 
 /// Whether the book shows [c] to be someone, whatever kind of word a
@@ -1778,7 +1872,7 @@ String? _nameFromBook(GlossaryCandidate c, [String? engine]) {
 bool _addressedAsPerson(GlossaryCandidate c, String korean) {
   if (c.reading == null && _hiraganaOnly.hasMatch(c.source)) return true;
   if (c.boyHonorifics + c.girlHonorifics < 2) return false;
-  final spelled = _nameFromBook(c, korean) ??
+  final spelled = _nameFromBook(c, korean, true) ??
       (_katakanaOnly.hasMatch(c.source) ? kanaToHangul(c.source) : null);
   return spelled != null &&
       _soundsLike(korean.replaceAll(' ', ''), spelled.replaceAll(' ', ''));
@@ -1858,6 +1952,10 @@ GlossaryEntry _spaced(GlossaryEntry e, Map<String, String> names) {
   if (isTitle(e.source)) {
     return e.copyWith(target: e.target.trim().replaceAll(RegExp(r'\s+'), ' '));
   }
+  // So is a name with a ・ (エルルカ・フレエラ = 엘루카 프레에라).
+  if (e.source.contains('・')) {
+    return e.copyWith(target: e.target.trim().replaceAll(RegExp(r'\s+'), ' '));
+  }
   final bare = e.target.replaceAll(' ', '');
   final family = e.family;
   if (family == null || bare.isEmpty) return e.copyWith(target: bare);
@@ -1890,7 +1988,19 @@ BookGlossary upgradeGlossary(BookGlossary old, BookSurvey survey) {
       entries[e.source] = e;
       continue;
     }
-    final written = e.isName ? _nameFromBook(c) : null;
+    // Spelled from the book's reading, the Korean it has now telling
+    // which way small kana are read; a place only where that Korean is
+    // the reading's sound (庭園 = 정원 is a translation, not 테이엔), and
+    // a description never (空隙の庭園).
+    String? written;
+    if (e.isName && !isTitle(e.source)) {
+      final person = e.kind == GlossaryKind.person;
+      final spelled = _nameFromBook(c, e.target, person);
+      if (spelled != null &&
+          (person || _readAsWritten(c, e.target, spelled))) {
+        written = spelled;
+      }
+    }
     entries[e.source] = e.copyWith(
       target: written ?? e.target,
       // (A full name the engine cut itself stays cut where the book
@@ -1904,7 +2014,11 @@ BookGlossary upgradeGlossary(BookGlossary old, BookSurvey survey) {
   for (final place in survey.places) {
     entries.putIfAbsent(place.source, () => place);
   }
+  _mergeBracketed(entries);
+  _dropRoleNames(entries);
+  _dropFragments(entries, survey.text);
   _onePersonOneSpelling(entries, bySource);
+  _namesAgree(entries);
   _partsAgree(entries);
   return old.copyWith(
     entries: tidyNames(entries.values.toList()),
@@ -1912,34 +2026,355 @@ BookGlossary upgradeGlossary(BookGlossary old, BookSurvey survey) {
   );
 }
 
-/// A longer name that starts with a listed one written the way that one
-/// was written before it was set right: 新条咲奈 = 신지요 사키나 beside
-/// 新条 = 신조 (the series settled 新条, and nothing told the full name).
-/// The longer one takes the part's form. Whether anything changed.
+/// A longer entry that starts with a listed one written the way that one
+/// was written before it was set right, or as its reading spells it
+/// where the entry is written otherwise: 新条咲奈 = 신지요 사키나 beside
+/// 新条 = 신조 (the series settled 新条, and nothing told the full name),
+/// ハンズのボドゲコーナー = 한즈 보드게임 코너 beside ハンズ = 핸즈. The
+/// longer one takes the part's form; a description (空隙の庭園) only where
+/// the part is a word of its own there. Whether anything changed.
 bool _partsAgree(Map<String, GlossaryEntry> entries) {
   var changed = false;
   final parts = [
     for (final e in entries.values)
-      if (e.kind == GlossaryKind.person && e.target.isNotEmpty) e,
+      if (e.target.isNotEmpty && e.source.runes.length >= 2) e,
   ];
-  for (final e in entries.values.toList()) {
-    if (e.kind != GlossaryKind.person || e.edited) continue;
+  for (final source in entries.keys.toList()) {
     for (final part in parts) {
+      final e = entries[source]!;
+      if (e.edited || e.target.isEmpty) break;
       if (part.source == e.source || !e.source.startsWith(part.source)) {
         continue;
       }
       final now = part.target.replaceAll(' ', '');
-      for (final old in staleSpellings(part)) {
-        final bare = old.replaceAll(' ', '');
-        if (!e.target.startsWith(bare) || e.target.startsWith(now)) continue;
-        entries[e.source] =
-            e.copyWith(target: now + e.target.substring(bare.length));
+      final olds = {
+        for (final o in {...staleSpellings(part), ..._rawSpellings(part)})
+          o.replaceAll(' ', ''),
+      }..removeWhere((o) => o == now || o.runes.length < 2);
+      // (A description's first word only where it is a word of its own:
+      // 쿠게키노 테이엔 is not 공극노 테이엔.)
+      final title = isTitle(e.source);
+      for (final old in olds) {
+        if (!e.target.startsWith(old) || e.target.startsWith(now)) continue;
+        if (title &&
+            e.target.length > old.length &&
+            e.target[old.length] != ' ') {
+          continue;
+        }
+        entries[source] =
+            e.copyWith(target: now + e.target.substring(old.length));
         changed = true;
         break;
       }
     }
   }
   return changed;
+}
+
+/// How [e]'s word is spelled with nothing but its letters: a katakana
+/// word letter by letter, a word with a reading by its reading.
+Set<String> _rawSpellings(GlossaryEntry e) {
+  final reading = e.reading == null ? null : _hiragana(e.reading!);
+  return {
+    if (_katakanaOnly.hasMatch(e.source)) kanaToHangul(e.source),
+    if (reading != null &&
+        _hiraganaOnly.hasMatch(reading) &&
+        !_katakanaOnly.hasMatch(e.source))
+      spellName(e.source, reading,
+          person: e.kind == GlossaryKind.person),
+  };
+}
+
+const _brackets = {
+  '〈': '〉', '《': '》', '【': '】', '『': '』', '「': '」', '〔': '〕',
+  '［': '］', '＜': '＞', '<': '>',
+};
+
+/// [source] without the brackets a book sets a term in (〈庭園〉,
+/// 【烈煌刃】): the same word, which as two entries had two Koreans
+/// (〈庭園〉 정원, 庭園 테이엔).
+String glossarySource(String source) {
+  final s = source.trim();
+  if (s.length < 3) return s;
+  final close = _brackets[s[0]];
+  if (close == null || !s.endsWith(close)) return s;
+  final inner = s.substring(1, s.length - 1).trim();
+  if (inner.isEmpty ||
+      inner
+          .split('')
+          .any((ch) => _brackets.containsKey(ch) || _brackets.containsValue(ch))) {
+    return s;
+  }
+  return inner;
+}
+
+GlossaryEntry _withSource(GlossaryEntry e, String source) => GlossaryEntry(
+      source: source,
+      target: e.target,
+      reading: e.reading,
+      kind: e.kind,
+      gender: e.gender,
+      speech: e.speech,
+      edited: e.edited,
+      family: e.family,
+    );
+
+/// Entries of a word in brackets made one with the word's own: the
+/// reader's, else a translation over a spelling of the reading (〈庭園〉
+/// 정원 over 庭園 테이엔), else the plain word's.
+void _mergeBracketed(Map<String, GlossaryEntry> entries) {
+  for (final e in entries.values.toList()) {
+    final bare = glossarySource(e.source);
+    if (bare == e.source) continue;
+    entries.remove(e.source);
+    final plain = entries[bare];
+    if (plain == null) {
+      entries[bare] = _withSource(e, bare);
+      continue;
+    }
+    if (plain.edited != e.edited) {
+      if (e.edited) entries[bare] = _withSource(e, bare);
+      continue;
+    }
+    final reading = plain.reading ?? e.reading;
+    bool spelled(GlossaryEntry x) => _rawSpellings(GlossaryEntry(
+            source: bare, target: x.target, reading: reading, kind: x.kind))
+        .map((r) => r.replaceAll(' ', ''))
+        .contains(x.target.replaceAll(' ', ''));
+
+    if (plain.kind != GlossaryKind.person &&
+        e.target.isNotEmpty &&
+        spelled(plain) &&
+        !spelled(e)) {
+      entries[bare] = _withSource(e, bare);
+    }
+  }
+}
+
+/// What someone is, said before a name (配信者クララ, 後輩彩禍, 騎士不夜城):
+/// the name is listed on its own, and the description is the
+/// translation's to word.
+const _rolesBefore = {
+  '配信者', '後輩', '先輩', '騎士', '師匠', '弟子', '愛弟子', '当主', 'メイド',
+  '執事', '従者', '侍女', '少女', '少年', '妹', '姉', '兄', '弟', '義妹', '義姉',
+  '教授', '博士', '担任', '新人', '親友', '幼馴染', '同級生', '先代', '新米',
+};
+
+/// Entries that are such a description before a listed person's name.
+/// The reader's own entries stay.
+void _dropRoleNames(Map<String, GlossaryEntry> entries) {
+  for (final e in entries.values.toList()) {
+    if (e.edited || e.kind != GlossaryKind.person) continue;
+    final s = e.source;
+    for (var k = 1; k < s.length - 1; k++) {
+      final role = s.substring(0, k);
+      if (!_rolesBefore.contains(role) && !_notNames.contains(role)) continue;
+      final name = entries[s.substring(k)];
+      if (name != null &&
+          name.kind == GlossaryKind.person &&
+          name.target.isNotEmpty &&
+          name.source.length >= 2) {
+        entries.remove(s);
+        break;
+      }
+    }
+  }
+}
+
+/// A person's name cut short at its start (夜城瑠璃 of 不夜城瑠璃, 士萌々愛
+/// of 武士萌々愛: a name before さん was taken four letters at most): an
+/// entry the book's [text] has only inside longer names that end with
+/// it. A reader's entry goes only where a longer one says the same.
+void _dropFragments(Map<String, GlossaryEntry> entries, String text) {
+  if (text.isEmpty) return;
+  for (final e in entries.values.toList()) {
+    if (e.kind != GlossaryKind.person || e.source.runes.length < 2) continue;
+    final longer = [
+      for (final o in entries.values)
+        if (o.kind == GlossaryKind.person &&
+            o.source != e.source &&
+            o.source.endsWith(e.source) &&
+            o.target.isNotEmpty)
+          o,
+    ];
+    if (longer.isEmpty) continue;
+    var rest = text;
+    for (final o in longer) {
+      rest = rest.replaceAll(o.source, '');
+    }
+    if (rest.contains(e.source)) continue;
+    final bare = e.target.replaceAll(' ', '');
+    if (e.edited &&
+        !longer.any((o) => o.target.replaceAll(' ', '') == bare)) {
+      continue;
+    }
+    entries.remove(e.source);
+  }
+}
+
+/// A person's names agreeing with each other:
+/// - a full name's family name is someone's name (羽切 of 羽切菜摘 was
+///   listed as a place, and 하기리나츠미 lost its space);
+/// - a full name with no family name known has one where it starts with
+///   another full name's family (羽切臣虎 beside 羽切菜摘), or with a
+///   listed name followed by another;
+/// - a full name's family part is written as the family name's entry
+///   (하네키리 오미토라 beside 羽切 = 하기리), unless the full name has the
+///   family read with small kana where the entry has it as written;
+/// - a name with a ・ (エルルカ・フレエラ) is its parts' words, each as
+///   its own entry writes it (다그윌로즈 beside ウィローズ = 윌로스);
+/// - a full name in hiragana (ときわこたろう) is the person it reads.
+/// The reader's own entries are not changed.
+void _namesAgree(Map<String, GlossaryEntry> entries) {
+  const person = GlossaryKind.person;
+  GlossaryEntry? named(String source) {
+    final e = entries[source];
+    return e != null && e.kind == person && e.target.isNotEmpty ? e : null;
+  }
+
+  final families = {
+    for (final e in entries.values)
+      if (e.kind == person &&
+          (e.family ?? '').isNotEmpty &&
+          e.source.length > e.family!.length &&
+          e.source.startsWith(e.family!))
+        e.family!,
+  };
+  for (final f in families) {
+    final e = entries[f];
+    if (e != null && !e.edited && e.kind != person && e.target.isNotEmpty) {
+      entries[f] = e.copyWith(kind: person);
+    }
+  }
+  for (final e in entries.values.toList()) {
+    if (e.kind != person ||
+        e.edited ||
+        (e.family ?? '').isNotEmpty ||
+        isTitle(e.source) ||
+        !_kanjiOnly.hasMatch(e.source)) {
+      continue;
+    }
+    for (var k = e.source.length - 1; k >= 2; k--) {
+      final first = e.source.substring(0, k);
+      if (named(first) == null) continue;
+      if (families.contains(first) || named(e.source.substring(k)) != null) {
+        entries[e.source] = e.copyWith(family: () => first);
+        break;
+      }
+    }
+  }
+  for (final source in entries.keys.toList()) {
+    final e = entries[source]!;
+    final f = e.family;
+    if (e.kind != person ||
+        e.edited ||
+        f == null ||
+        f.isEmpty ||
+        e.source.length <= f.length ||
+        !e.source.startsWith(f)) {
+      continue;
+    }
+    final first = named(f);
+    if (first == null) continue;
+    final head = first.target.replaceAll(' ', '');
+    if (e.target.replaceAll(' ', '').startsWith(head)) continue;
+    final words = e.target.trim().split(RegExp(r'\s+'));
+    final rest = words.length == 2
+        ? words[1]
+        : named(e.source.substring(f.length))?.target.replaceAll(' ', '');
+    if (rest == null) continue;
+    final readSmall = staleSpellings(first.copyWith(target: words.first))
+        .map((o) => o.replaceAll(' ', ''));
+    if (words.length == 2 && readSmall.contains(head)) {
+      if (!first.edited) entries[f] = first.copyWith(target: words.first);
+      continue;
+    }
+    entries[source] = e.copyWith(target: '$head $rest');
+  }
+  for (final source in entries.keys.toList()) {
+    final e = entries[source]!;
+    if (e.kind != person || e.edited || !e.source.contains('・')) continue;
+    final parts = e.source.split('・').where((p) => p.isNotEmpty).toList();
+    if (parts.length < 2) continue;
+    final own = [for (final p in parts) named(p)?.target.replaceAll(' ', '')];
+    var words = e.target.trim().split(RegExp(r'\s+'));
+    if (words.length != parts.length) {
+      final cut = parts.length == 2 && words.length == 1
+          ? _cutBySound(words.first, parts)
+          : null;
+      if (cut != null) {
+        words = cut;
+      } else if (own.any((w) => w == null)) {
+        continue;
+      } else {
+        words = [for (final w in own) w!];
+      }
+    }
+    final target = [
+      for (var i = 0; i < parts.length; i++) own[i] ?? words[i],
+    ].join(' ');
+    if (target != e.target) entries[source] = e.copyWith(target: target);
+  }
+  final byReading = <String, GlossaryEntry>{};
+  for (final e in entries.values) {
+    final r = e.reading;
+    if (e.kind == person &&
+        e.target.isNotEmpty &&
+        r != null &&
+        !_hiraganaOnly.hasMatch(e.source)) {
+      byReading.putIfAbsent(_hiragana(r), () => e);
+    }
+  }
+  for (final source in entries.keys.toList()) {
+    final e = entries[source]!;
+    if (e.edited || source.length < 4 || !_hiraganaOnly.hasMatch(source)) {
+      continue;
+    }
+    final who = byReading[source];
+    if (who == null || (e.kind == person && e.target == who.target)) continue;
+    entries[source] = e.copyWith(
+        kind: person,
+        target: who.target,
+        gender: who.gender,
+        family: () => who.target.contains(' ') ? '' : null);
+  }
+}
+
+/// [bare], one word for a name of two [parts] (ダグ・ウィローズ =
+/// 다그윌로즈), cut where the second part's sound starts; null where no
+/// cut sounds right.
+List<String>? _cutBySound(String bare, List<String> parts) {
+  if (bare.length < 2) return null;
+  int letters(String kana) =>
+      kana.replaceAll(RegExp('[ァィゥェォャュョッーぁぃぅぇぉゃゅょっ]'), '').length;
+  final a = letters(parts[0]), b = letters(parts[1]);
+  if (a == 0 || b == 0) return null;
+  final head = kanaToHangul(parts[0]), tail = kanaToHangul(parts[1]);
+  int shared(String x, String y) {
+    final left = y.split('');
+    var n = 0;
+    for (final ch in x.split('')) {
+      if (left.remove(ch)) n++;
+    }
+    return n;
+  }
+
+  final guess = (bare.length * a / (a + b)).round().clamp(1, bare.length - 1);
+  int? best;
+  var score = -1;
+  for (final k in [guess, guess - 1, guess + 1]) {
+    if (k < 1 || k >= bare.length) continue;
+    final h = bare.substring(0, k), t = bare.substring(k);
+    if (!_soundsLike(h, head) && !_soundsLike(t, tail)) continue;
+    var n = shared(h, head) + shared(t, tail);
+    if (h[h.length - 1] == head[head.length - 1]) n++;
+    if (t[0] == tail[0]) n++;
+    if (n > score) {
+      score = n;
+      best = k;
+    }
+  }
+  return best == null ? null : [bare.substring(0, best), bare.substring(best)];
 }
 
 /// The glossary before the model has looked at it: the book's furigana
@@ -1968,6 +2403,10 @@ BookGlossary mergeGlossary(BookGlossary old, List<GlossaryEntry> fresh) {
     merged[e.source] = e;
   }
   _dropNameScraps(merged);
+  _mergeBracketed(merged);
+  _dropRoleNames(merged);
+  _namesAgree(merged);
+  _partsAgree(merged);
   return old.copyWith(
       entries: tidyNames(merged.values.toList()),
       complete: true,
@@ -2176,10 +2615,10 @@ Set<String> staleSpellings(GlossaryEntry entry, {Set<String> taken = const {}}) 
     final variants = readingVariants(written);
     final readSmall = {
       for (final v in variants.skip(1))
-        spellName(entry.source, v).replaceAll(' ', ''),
+        spellName(entry.source, v, person: true).replaceAll(' ', ''),
     };
     if (readSmall.contains(own)) {
-      spellings.add(spellName(entry.source, variants.first));
+      spellings.add(spellName(entry.source, variants.first, person: true));
     }
   }
   if (_katakanaOnly.hasMatch(entry.source)) {

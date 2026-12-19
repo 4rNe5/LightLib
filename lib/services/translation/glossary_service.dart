@@ -277,9 +277,23 @@ class GlossaryService extends ChangeNotifier {
     await save(bookFile, glossary);
     onUpgraded?.call(bookFile, bookPath, glossary);
     final kept = {for (final e in glossary.entries) e.source};
+    final now = {for (final e in glossary.entries) e.source: e.target};
+    // A word in brackets made one with the word (〈庭園〉 into 庭園): its
+    // paragraphs have the word, and are written as it is now.
+    final merged = [
+      for (final e in old.entries)
+        if (e.target.isNotEmpty &&
+            !kept.contains(e.source) &&
+            (now[glossarySource(e.source)] ?? '').isNotEmpty)
+          e,
+    ];
     final dropped = [
       for (final e in old.entries)
-        if (!e.edited && e.target.isNotEmpty && !kept.contains(e.source)) e,
+        if (!e.edited &&
+            e.target.isNotEmpty &&
+            !kept.contains(e.source) &&
+            !merged.contains(e))
+          e,
     ];
     if (dropped.isNotEmpty) {
       _logger.info('Glossary entries taken out', tag: 'Glossary', metadata: {
@@ -288,13 +302,19 @@ class GlossaryService extends ChangeNotifier {
       });
       onDropped?.call(bookFile, bookPath, dropped);
     }
-    final now = {for (final e in glossary.entries) e.source: e.target};
     final renamed = [
       for (final e in old.entries)
         if (e.target.isNotEmpty &&
             (now[e.source] ?? '').isNotEmpty &&
             now[e.source] != e.target)
           (source: e.source, from: e.target, to: now[e.source]!),
+      for (final e in merged)
+        if (now[glossarySource(e.source)] != e.target)
+          (
+            source: glossarySource(e.source),
+            from: e.target,
+            to: now[glossarySource(e.source)]!,
+          ),
     ];
     if (renamed.isNotEmpty) onRenamed?.call(bookFile, bookPath, renamed);
     _tellSeries(bookFile);
