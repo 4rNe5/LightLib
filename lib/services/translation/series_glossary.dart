@@ -233,6 +233,9 @@ Future<List<String>> passOnToSeries(String bookFile, GlossaryEntry entry,
           .firstOrNull
           ?.target;
       if (was != null && was.isNotEmpty && was != entry.target) {
+        // (Written the new way first; what that cannot reach is made
+        // again.)
+        await renameEdited(file, entry, was, pathOf: (_) async => path);
         await redoTranslationsWith(
             bookFile: file,
             bookPath: path,

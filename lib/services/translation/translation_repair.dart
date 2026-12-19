@@ -264,10 +264,12 @@ Future<int> renameTranslatedNames({
   required List<GlossaryRename> renames,
   Directory? directory,
 }) async {
+  // (Longer words first: 空隙の庭園 쿠게키노 테이엔 is renamed whole
+  // before 庭園 테이엔 changes half of it.)
   final todo = [
     for (final r in renames)
       if (r.source.isNotEmpty && r.from.isNotEmpty && r.to.isNotEmpty) r,
-  ];
+  ]..sort((a, b) => b.from.length.compareTo(a.from.length));
   if (todo.isEmpty) return 0;
   final bytes = await AppFiles.instance.readBytes(bookPath);
   if (bytes == null) return 0;
@@ -310,6 +312,26 @@ Future<int> renameTranslatedNames({
   return changed;
 }
 
+/// [entry], just set by the reader (it was [was]), written into what
+/// [bookFile] has translated with the old form: no engine asked.
+/// Nothing where the entry was taken out. How many paragraphs changed.
+Future<int> renameEdited(String bookFile, GlossaryEntry entry, String was,
+    {Future<String> Function(String file)? pathOf, Directory? directory}) async {
+  // (A form of one syllable is part of too many words to tell.)
+  if (entry.target.trim().isEmpty ||
+      was.replaceAll(' ', '').runes.length < 2) {
+    return 0;
+  }
+  final path = await (pathOf ?? getFilePath)(bookFile);
+  return inTurn(
+      bookFile,
+      () => renameTranslatedNames(
+          bookFile: bookFile,
+          bookPath: path,
+          directory: directory,
+          renames: [(source: entry.source, from: was, to: entry.target)]));
+}
+
 /// How many of [bookFile]'s saved translations wait to be made again.
 Future<int> translationsToRedo(String bookFile, {Directory? directory}) async {
   var waiting = 0;
@@ -332,10 +354,14 @@ Future<int> translationsToRedo(String bookFile, {Directory? directory}) async {
 void installTranslationRepair() {
   GlossaryService.seriesOf = seriesGlossaries;
   GlossaryService.onEdited = (bookFile, entry, before) async {
-    // What was translated with the form the entry had: made again.
+    // What was translated with the form the entry had: written the new
+    // way at once (an edit only marked them, and the old form stayed in
+    // every paragraph not read again - 우사잇키 in 63), and what that
+    // cannot reach made again.
     final was = before?.target ?? '';
     if (was.isNotEmpty && was != entry.target) {
       try {
+        await renameEdited(bookFile, entry, was);
         await redoTranslationsWith(
             bookFile: bookFile,
             bookPath: await getFilePath(bookFile),

@@ -277,6 +277,19 @@ debug key (only CI signs releases).
   and paragraphs marked by that are made at once (`onTranslationsToRedo`);
   a reader's edit marks them for when they are read unless the edit
   dialog asked for more.
+- A place given furigana was spelled from it whatever the engine said,
+  at every version's upgrade (`upgradeGlossary` asked no engine): 庭園
+  테이엔 beside the same book's 〈庭園〉 정원, 喫茶店 킷사텐, and a castle's
+  noun went on a person (不夜城 후야성). Since glossary version 10 a
+  place keeps the engine's Korean unless it is the reading's sound
+  (`_readAsWritten`), a description (の) is never spelled, a person takes
+  only a family's noun (`NameSuffix.ofPeople`: 家 가), brackets are no
+  part of a word (`glossarySource`), and in a series the volumes set
+  right by the newest rules outvote the rest (`_seriesForm`). A person's
+  names are made to agree (`_namesAgree`: 羽切臣虎 하네키리 beside 羽切
+  하기리, 하기리나츠미 without its space because 羽切 was a place). An edit
+  writes its new form into what was translated at once (`renameEdited`):
+  marking alone left 우사잇키 in 63 paragraphs of the account.
 - Paragraphs marked to be made again waited for the reader to come to
   them: a word wrong in a series was put right one screen at a time,
   each screen translating while it was read. `BookTranslationService.redo`

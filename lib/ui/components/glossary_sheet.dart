@@ -96,6 +96,29 @@ class GlossarySheet extends StatefulWidget {
   /// The other volumes of a book's series ([seriesFiles] unless given).
   final Future<List<String>> Function(String bookFile)? seriesOf;
 
+  /// How a person talks, as the glossary keeps it for the engines
+  /// (`polite, gentle`), in the reader's language where it is Korean:
+  /// the words of it the engines use.
+  static String speechLabel(String speech, String localeName) {
+    if (!localeName.startsWith('ko')) return speech;
+    const korean = {
+      'polite': '존댓말', 'casual': '반말', 'formal': '격식체',
+      'rough': '거침', 'blunt': '무뚝뚝함', 'gentle': '부드러움',
+      'cheerful': '밝음', 'cold': '차가움', 'shy': '수줍음',
+      'arrogant': '거만함', 'energetic': '활기참', 'calm': '차분함',
+      'friendly': '친근함', 'teasing': '놀리는 투', 'sarcastic': '비꼬는 투',
+      'quiet': '조용함', 'timid': '소심함', 'haughty': '도도함',
+      'kind': '다정함', 'playful': '장난스러움', 'warm': '따뜻함',
+      'stiff': '딱딱함', 'respectful': '공손함', 'childish': '어린애 같음',
+      'cool': '쿨함', 'lively': '활발함', 'serious': '진지함',
+      'confident': '자신만만함', 'brusque': '퉁명스러움', 'sweet': '다정함',
+      'dignified': '위엄 있음', 'elegant': '우아함', 'archaic': '고풍스러움',
+      'and': '·',
+    };
+    return speech.replaceAllMapped(
+        RegExp(r'[a-z]+'), (m) => korean[m.group(0)] ?? m.group(0)!);
+  }
+
   static String kindLabel(AppLocalizations l10n, GlossaryKind kind) =>
       switch (kind) {
         GlossaryKind.person => l10n.glossaryKindPerson,
@@ -312,7 +335,9 @@ class _GlossarySheetState extends State<GlossarySheet> {
                                     style: theme.textTheme.titleSmall?.copyWith(
                                         fontWeight: FontWeight.w700)),
                                 if (e.speech != null)
-                                  Text(e.speech!,
+                                  Text(
+                                      GlossarySheet.speechLabel(
+                                          e.speech!, l10n.localeName),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                               color: scheme.onSurfaceVariant)),
