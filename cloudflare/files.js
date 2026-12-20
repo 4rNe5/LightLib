@@ -93,8 +93,19 @@ function fromProject(request, key, upstream, send, method = 'GET') {
 async function copyIn(bucket, request, key, md5, type, upstream, send) {
   const res = await fromProject(request, key, upstream, send)
   if (!res.ok) return false
-  const bytes = await res.arrayBuffer()
-  await bucket.put(key, bytes, { md5, httpMetadata: { contentType: type } })
+  // Passed on as it comes, not gathered first: gathered into one buffer,
+  // the largest book (40 MB) was never moved while every other one was
+  // (the free plan's CPU time or memory; the Worker's log not read).
+  const length = Number(res.headers.get('content-length'))
+  let body
+  if (length > 0 && res.body && typeof FixedLengthStream === 'function') {
+    const { readable, writable } = new FixedLengthStream(length)
+    res.body.pipeTo(writable).catch(() => {})
+    body = readable
+  } else {
+    body = await res.arrayBuffer()
+  }
+  await bucket.put(key, body, { md5, httpMetadata: { contentType: type } })
   return true
 }
 
