@@ -50,6 +50,15 @@ class SyncConfig {
   static String get url =>
       viaRelay ? '${Uri.base.origin}$relayPath' : projectUrl;
 
+  /// The Worker that keeps the books' files in Cloudflare R2
+  /// (cloudflare/files.js); a site built with the relay is that Worker.
+  static const filesHost = String.fromEnvironment('SYNC_FILES',
+      defaultValue: 'https://lightlib.4rnne5.workers.dev');
+
+  /// Where the books' files are asked for.
+  static String get filesUrl =>
+      '${viaRelay ? Uri.base.origin : filesHost}/files/v1';
+
   /// The Google client the project's Google sign-in is set up with (the
   /// web's button asks Google for a token for it).
   static const googleWebClientId =
@@ -318,7 +327,46 @@ class SyncService extends ChangeNotifier {
   }
 
   SupabaseRemote _remote() => SupabaseRemote(Supabase.instance.client,
-      apiKey: SyncConfig.publishableKey);
+      apiKey: SyncConfig.publishableKey, filesUrl: SyncConfig.filesUrl);
+
+  bool _moving = false;
+
+  /// The books' files the project's own storage still holds, moved to R2
+  /// one by one (the servers copy them; nothing passes through here).
+  /// After each full run that went well: none are left once every device
+  /// has the app that puts files in R2.
+  Future<void> _moveFilesToR2() async {
+    if (_moving || !signedIn) return;
+    _moving = true;
+    var moved = 0;
+    final failed = <String>[];
+    try {
+      final remote = _remote();
+      final names = await remote.filesLeftInProject();
+      for (final name in names) {
+        if (!signedIn) break;
+        try {
+          await remote.moveFile(name);
+          moved++;
+        } catch (e) {
+          failed.add(name);
+          _logger.warning('File not moved to R2',
+              tag: 'Sync', metadata: {'file': name}, error: e);
+        }
+      }
+      if (names.isNotEmpty) {
+        _logger.info('Files moved to R2', tag: 'Sync', metadata: {
+          'moved': moved,
+          'failed': failed.length,
+          'left': names.length - moved,
+        });
+      }
+    } catch (e) {
+      _logger.warning('Files not moved to R2', tag: 'Sync', error: e);
+    } finally {
+      _moving = false;
+    }
+  }
 
   SyncEngine _engine({void Function(SyncProgress progress)? onProgress}) =>
       SyncEngine(
@@ -543,6 +591,7 @@ class SyncService extends ChangeNotifier {
             .recountAll()
             .catchError((Object _) {}));
       }
+      if (!quick && report.errors.isEmpty) unawaited(_moveFilesToR2());
       if (!quick) {
         if (notified || manual || report.errors.isNotEmpty) {
           await notifier.finished(
