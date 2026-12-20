@@ -1,26 +1,38 @@
 // SyncRemote on the owner's Supabase project (supabase/migrations/): the
 // books, progress, translations, glossaries and settings tables, the
-// merge RPCs and the private "books" bucket (books/<user id>/<md5>.epub,
-// each with a small cover, <md5>.cover.jpg).
+// merge RPCs and the private "books" bucket (each book's small cover,
+// <user id>/<md5>.cover.jpg). The books' files are in Cloudflare R2,
+// reached through the Worker (cloudflare/files.js) at [filesUrl]:
+// <filesUrl>/<user id>/<md5>.epub, with the same key and token - the
+// project's storage is 1 GB for the whole organisation. Files put in the
+// project's bucket before that are moved over (`moveFile`).
 
 // Dart imports:
 import 'dart:typed_data';
 
+// Flutter imports:
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 // Package imports:
-import 'package:dio/dio.dart';
+import 'package:dio/dio.dart' hide Headers;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Project imports:
 import 'package:openlib/services/sync/sync_engine.dart';
 
 class SupabaseRemote implements SyncRemote {
-  SupabaseRemote(this._client, {required this.apiKey, Dio? dio})
+  SupabaseRemote(this._client,
+      {required this.apiKey, required this.filesUrl, Dio? dio})
       : _dio = dio ?? Dio();
 
   final SupabaseClient _client;
 
   /// The project's publishable key.
   final String apiKey;
+
+  /// Where the books' files are (`SyncConfig.filesUrl`), without a slash
+  /// at the end.
+  final String filesUrl;
   final Dio _dio;
   static const bucket = 'books';
 
@@ -41,6 +53,14 @@ class SupabaseRemote implements SyncRemote {
 
   String _object(String md5, String format) => '$_uid/$md5.$format';
   String _cover(String md5) => '$_uid/$md5.cover.jpg';
+  String _file(String md5, String format) =>
+      '$filesUrl/${_object(md5, format)}';
+
+  static Uint8List _bytes(List<int>? data) => data == null
+      ? Uint8List(0)
+      : data is Uint8List
+          ? data
+          : Uint8List.fromList(data);
 
   static DateTime _time(Object? v) => DateTime.parse('$v').toUtc();
 
@@ -99,62 +119,75 @@ class SupabaseRemote implements SyncRemote {
 
   @override
   Future<void> uploadBook(String md5, String format, Uint8List bytes) async {
-    await _client.storage.from(bucket).uploadBinary(
-          _object(md5, format),
-          bytes,
-          fileOptions: const FileOptions(
-              upsert: true, contentType: 'application/epub+zip'),
-        );
+    await _dio.put<void>(
+      _file(md5, format),
+      data: bytes,
+      options: Options(headers: {
+        ...await _signed(const {}),
+        'Content-Type': 'application/epub+zip',
+        // A browser sets the length itself and refuses to be told it.
+        if (!kIsWeb) 'content-length': bytes.length,
+      }),
+    );
   }
 
   @override
   Future<Uint8List> downloadBook(String md5, String format,
       {void Function(int received, int? total)? onProgress}) async {
-    final files = _client.storage.from(bucket);
-    if (onProgress != null) {
-      // The storage client answers only when the whole file is here; the
-      // same request through Dio says how far it is.
-      try {
-        final response = await _dio.get<List<int>>(
-          '${files.url}/object/$bucket/${_object(md5, format)}',
-          options: Options(
-              responseType: ResponseType.bytes,
-              headers: await _signed(files.headers)),
-          onReceiveProgress: (received, total) =>
+    final response = await _dio.get<List<int>>(
+      _file(md5, format),
+      options: Options(
+          responseType: ResponseType.bytes,
+          headers: await _signed(const {})),
+      onReceiveProgress: onProgress == null
+          ? null
+          : (received, total) =>
               onProgress(received, total > 0 ? total : null),
-        );
-        final data = response.data;
-        if (data != null && data.isNotEmpty) {
-          return data is Uint8List ? data : Uint8List.fromList(data);
-        }
-      } catch (_) {
-        // Asked again the plain way (no progress, the same file).
-      }
-    }
-    return files.download(_object(md5, format));
+    );
+    final data = _bytes(response.data);
+    if (data.isEmpty) throw StateError('empty file: $md5');
+    return data;
   }
 
   /// The bytes of a book's file from [start] up to, not including, [end]
   /// (its cover is read this way, without the rest of the book).
   Future<Uint8List> readBookRange(
       String md5, String format, int start, int end) async {
-    final files = _client.storage.from(bucket);
     final response = await _dio.get<List<int>>(
-      '${files.url}/object/$bucket/${_object(md5, format)}',
+      _file(md5, format),
       options: Options(
         responseType: ResponseType.bytes,
         headers: {
-          ...await _signed(files.headers),
+          ...await _signed(const {}),
           'Range': 'bytes=$start-${end - 1}',
         },
       ),
     );
-    final data = response.data ?? const <int>[];
     // A server that sends the whole file anyway is not what was asked.
     if (response.statusCode != 206) {
       throw StateError('no range: ${response.statusCode}');
     }
-    return data is Uint8List ? data : Uint8List.fromList(data);
+    return _bytes(response.data);
+  }
+
+  /// Names of the books' files the project's own storage still holds
+  /// (put there before the files moved to R2, or by an older app).
+  Future<List<String>> filesLeftInProject() async {
+    final listed = await _client.storage
+        .from(bucket)
+        .list(path: _uid, searchOptions: const SearchOptions(limit: 1000));
+    return [
+      for (final f in listed)
+        if (!f.name.endsWith('.cover.jpg') && f.name.contains('.')) f.name
+    ];
+  }
+
+  /// The project's copy of the file [name] brought to R2 and, once R2
+  /// holds the same bytes (checked against the MD5 in the name), deleted
+  /// from the project. The copying is done between the two servers.
+  Future<void> moveFile(String name) async {
+    await _dio.post<void>('$filesUrl/$_uid/$name?move',
+        options: Options(headers: await _signed(const {})));
   }
 
   /// What the package says of a book, where the row has nothing yet.
@@ -169,6 +202,13 @@ class SupabaseRemote implements SyncRemote {
 
   @override
   Future<void> removeBookFile(String md5, String format) async {
+    try {
+      // (The Worker deletes the project's copy too, if one is left.)
+      await _dio.delete<void>(_file(md5, format),
+          options: Options(headers: await _signed(const {})));
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) rethrow;
+    }
     await _client.storage
         .from(bucket)
         .remove([_object(md5, format), _cover(md5)]);

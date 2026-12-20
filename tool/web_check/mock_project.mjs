@@ -54,7 +54,11 @@ const fileOf = (body, type) => {
   return body.subarray(start, end > start ? end : body.length)
 }
 http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x'); const path = decodeURIComponent(url.pathname)
+  const url = new URL(req.url, 'http://x')
+  // The books' files in R2, behind the Worker (cloudflare/files.js): the
+  // same files as the project's storage here, asked for the same way.
+  const inR2 = /^\/files\/v1\/([^/]+)\/([^/]+)$/.exec(decodeURIComponent(url.pathname))
+  const path = inR2 ? `/storage/v1/object/books/${inR2[1]}/${inR2[2]}` : decodeURIComponent(url.pathname)
   if (req.method === 'OPTIONS') return send(res, 204)
   const chunks = []
   req.on('data', c => chunks.push(c))
@@ -64,7 +68,7 @@ http.createServer((req, res) => {
     if (path === '/__state') return send(res, 200, { ...db, uploads: Object.fromEntries(Object.entries(db.uploads).map(([k, v]) => [k, v.length])) })
     if (path === '/__reset') { db = fresh(); return send(res, 200, {}) }
     if (path === '/__set') { Object.assign(db, json()); return send(res, 200, {}) }
-    db.calls.push(`${req.method} ${path}${url.search ? '?' + [...url.searchParams.keys()].join('&') : ''}`); db.times.push(Date.now())
+    db.calls.push(`${req.method} ${inR2 ? url.pathname : path}${url.search ? '?' + [...url.searchParams.keys()].join('&') : ''}`); db.times.push(Date.now())
     if (path.startsWith('/auth/v1/')) {
       if (path.endsWith('/logout')) return send(res, 204)
       if (path.endsWith('/user')) return send(res, 200, user)
@@ -118,6 +122,13 @@ http.createServer((req, res) => {
       if (req.method === 'PATCH') { for (const r of db[table]) if (hit(r)) Object.assign(r, json()); return send(res, 204) }
       if (req.method === 'DELETE') { db[table] = db[table].filter(r => !hit(r)); return send(res, 204) }
     }
+    if (inR2 && req.method === 'DELETE') {
+      db.removed.push(`${inR2[1]}/${inR2[2]}`); delete db.uploads[inR2[2]]
+      return send(res, 200, {})
+    }
+    // "move": nothing is left in the project's storage here.
+    if (inR2 && req.method === 'POST') return send(res, 200, {})
+    if (path === '/storage/v1/object/list/books') return send(res, 200, [])
     if (path === '/storage/v1/object/books' && req.method === 'DELETE') {
       for (const p of json().prefixes ?? []) { db.removed.push(p); delete db.uploads[p.split('/').pop()] }
       return send(res, 200, [])
