@@ -140,7 +140,9 @@ debug key (only CI signs releases).
   copied over when first read; after each full run that went well a
   device moves what is left (`SyncService._moveFilesToR2`: the servers
   copy, the project's copy is deleted once R2 holds the same bytes). The
-  small covers stay in the project's bucket. Tests: `npm test` in
+  small covers stay in the project's bucket. A copy is passed on as a
+  stream (`FixedLengthStream`), never gathered: gathered, the one 40 MB
+  book of 103 was never moved. Tests: `npm test` in
   `cloudflare/` (a stand-in R2); the real runtime was checked with
   miniflare 4 and a local R2 (scratch, not kept).
 - Sync = owner's Supabase project `lightlib` (ggagbhdqdrmomrednwfx,
