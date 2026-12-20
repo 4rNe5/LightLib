@@ -23,6 +23,8 @@ public final class Account {
     /** The project, and its publishable key (meant for apps; the tables answer the owner only). */
     public static final String PROJECT = "https://ggagbhdqdrmomrednwfx.supabase.co";
     public static final String KEY = "sb_publishable_7KVy0_UhuKc4YscNOk9XuA_UvUELu2P";
+    /** The books' files: Cloudflare R2 through the Worker (cloudflare/files.js), the same key and token. */
+    public static final String FILES = "https://lightlib.4rnne5.workers.dev/files/v1";
     static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
     public static final class BadCode extends IOException {

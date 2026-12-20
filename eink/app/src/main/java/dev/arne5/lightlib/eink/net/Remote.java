@@ -172,10 +172,20 @@ public final class Remote {
         }
     }
 
+    /** [name] in the project's storage (the small covers). */
     private String object(String name) throws IOException {
+        return Account.PROJECT + "/storage/v1/object/books/" + own(name);
+    }
+
+    /** A book's file, in R2 (the Worker brings over one the project still holds). */
+    private String file(String name) throws IOException {
+        return Account.FILES + "/" + own(name);
+    }
+
+    private String own(String name) throws IOException {
         String uid = account.userId();
         if (uid == null) throw new Account.SignedOut();
-        return Account.PROJECT + "/storage/v1/object/books/" + uid + "/" + name;
+        return uid + "/" + name;
     }
 
     public interface Progressed {
@@ -184,7 +194,7 @@ public final class Remote {
 
     /** A book's file, into [dest] (by a file beside it, so a cut download leaves nothing half). */
     public void download(Book b, File dest, Progressed progress) throws IOException {
-        HttpUrl url = HttpUrl.parse(object(b.md5 + "." + (b.format == null ? "epub" : b.format)));
+        HttpUrl url = HttpUrl.parse(file(b.md5 + "." + (b.format == null ? "epub" : b.format)));
         Response res = send(new Request.Builder().url(url).get());
         File part = new File(dest.getPath() + ".part");
         try {
