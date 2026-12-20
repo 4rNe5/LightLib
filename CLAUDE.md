@@ -96,9 +96,9 @@ debug key (only CI signs releases).
   alone and `/sb` answers 404). The app is built with `SYNC_RELAY=/sb`
   (`SyncConfig.viaRelay`): it asks the project through the site's own
   `/sb/*`, passed on by `cloudflare/relay.js` (that project only,
-  auth/rest/storage, the site's own pages; `npm test` there). Files are
-  served without the Worker; the Worker's free plan is 100,000 requests
-  a day. `functions/` and `_routes.json` are the same relay for a Pages
+  auth/rest/storage, the site's own pages; `npm test` there). Files of
+  the site are served without the Worker; the Worker's free plan is
+  100,000 requests a day (the book files of `/files/v1` count). `functions/` and `_routes.json` are the same relay for a Pages
   project, should one be made. Signing in there is Google's button on the page
   (`lib/web/google_id_sign_in*.dart`, `signInWithIdToken`): the usual way
   sends the browser to the project's address. The site's address must be
@@ -127,9 +127,25 @@ debug key (only CI signs releases).
 - Platform checks go through `PlatformUtils` (`Platform` throws on the
   web); files the app keeps through `AppFiles` (dart:io / IndexedDB);
   isolates through `runHeavy`.
+- Book files are in Cloudflare R2 (bucket `lightlib-books`, bound as
+  `BOOKS` to the Worker `lightlib`), not in the project's storage: that
+  is 1 GB for the whole Supabase organisation, the owner's other project
+  included. `cloudflare/files.js` serves `/files/v1/<uid>/<md5>.<format>`
+  (GET with Range, PUT, DELETE, POST `?move`) on the Worker's address
+  (`SyncConfig.filesUrl`: workers.dev, or the site's own on Cloudflare;
+  `Account.FILES` on the e-ink app). No secret there: the request's own
+  key and token go to the project's `file_user()` (the caller's id when
+  an owner, else null; kept 5 min by token). R2 checks every file put
+  against the MD5 in its name. A file still in the project's bucket is
+  copied over when first read; after each full run that went well a
+  device moves what is left (`SyncService._moveFilesToR2`: the servers
+  copy, the project's copy is deleted once R2 holds the same bytes). The
+  small covers stay in the project's bucket. Tests: `npm test` in
+  `cloudflare/` (a stand-in R2); the real runtime was checked with
+  miniflare 4 and a local R2 (scratch, not kept).
 - Sync = owner's Supabase project `lightlib` (ggagbhdqdrmomrednwfx,
-  schema in `supabase/migrations/`): books by file MD5 (EPUB files in the
-  private `books` bucket), positions and glossaries (newest wins; saved
+  schema in `supabase/migrations/`): books by file MD5 (files in R2,
+  above), positions and glossaries (newest wins; saved
   before sync = `unknownAge`), translations (union). Order: deletions,
   then positions/translations/glossaries of books here, then files - a
   downloaded book brings its own before the library hears of it. Quick
@@ -169,7 +185,7 @@ debug key (only CI signs releases).
 | Settings / prefs DB (sqflite) | `lib/services/database.dart` (`MyLibraryDb`, `savePreference`) |
 | Home: what sells on BOOK☆WALKER and its genres (the English lists - Goodreads and others - were taken out, the owner's word) | `lib/services/bookwalker.dart`, `lib/ui/japan_discover.dart`; 202 WAF → `browser_page_reader.dart` |
 | Reader (foliate-js in a WebView) | `lib/ui/book_reader_page.dart`, `reader_web/` (built with `build.mjs`); the page's host `lib/ui/reader_host/` (WebView on devices, iframe + postMessage on the web) |
-| Relay to the sync project (Cloudflare) | `cloudflare/` (`relay.js`, `worker.js` + `wrangler.jsonc`, `functions/sb/[[path]].js` for Pages, `test/`), `tool/cloudflare_build.sh`, `tool/cloudflare_headers.py` |
+| Relay to the sync project, book files in R2 (Cloudflare) | `cloudflare/` (`relay.js`, `files.js`, `worker.js` + `wrangler.jsonc`, `functions/sb/[[path]].js` for Pages, `test/`), `tool/cloudflare_build.sh`, `tool/cloudflare_headers.py` |
 | Web app | `lib/main_web.dart`, `lib/web/` (`web_library_page` shell and grid, `web_series_bento` the series packed into rows, `web_book_dialog` a book's card, `web_book_opening` fetching a book, `web_cover`, `web_settings_page`, `browser` drops and storage), `web/index.html` + `splash.js` |
 | Sync | `lib/services/sync/` (`sync_engine`, `supabase_remote`, `library_sync_local`, `sync_service`); settings `lib/ui/components/sync_section.dart` |
 | Files the app keeps (web: IndexedDB) | `lib/services/storage/` (`AppFiles`) |

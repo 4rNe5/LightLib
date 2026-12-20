@@ -10,7 +10,9 @@ export const session = () => {
     token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'refresh', user }
 }
 /** What the page asked of the outside: the project by its own address, Google's script. */
-export const asked = { project: 0, google: 0 }
+export const asked = { project: 0, google: 0, files: 0 }
+/** The Worker that keeps the books' files (SyncConfig.filesHost). */
+export const files = 'https://lightlib.4rnne5.workers.dev'
 /** Signs [page] in before the app starts and sends the project's requests to the stand-in at [mock]. */
 export async function signedIn(page, mock, { signIn = true } = {}) {
   if (signIn) await page.evaluateOnNewDocument((key, value) => { try { localStorage.setItem(key, value) } catch {} }, `sb-${ref}-auth-token`, JSON.stringify(session()))
@@ -18,6 +20,8 @@ export async function signedIn(page, mock, { signIn = true } = {}) {
   page.on('request', req => {
     const url = req.url()
     if (url.startsWith(`https://${ref}.supabase.co/`)) { asked.project++; return req.continue({ url: mock + url.slice(`https://${ref}.supabase.co`.length) }) }
+    // The books' files (R2 behind the Worker): the stand-in has them too.
+    if (url.startsWith(`${files}/`)) { asked.files++; return req.continue({ url: mock + url.slice(files.length) }) }
     // Google's sign-in script, stood in for: its button hands the page a
     // token at once (who signs in is Google's business, not the app's).
     if (url.startsWith('https://accounts.google.com/gsi/client')) {
