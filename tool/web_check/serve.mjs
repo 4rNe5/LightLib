@@ -25,6 +25,20 @@ const cache = new Map()
 http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   if (p === '/__relayed') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ relayed })) }
+  // The books' files: the Worker answers them on that site (files.js);
+  // the stand-in project answers them here.
+  if (upstream && p.startsWith('/files/v1/')) {
+    const bodiless = req.method === 'GET' || req.method === 'HEAD'
+    const headers = {}; for (const [k, v] of Object.entries(req.headers)) if (k !== 'connection' && k !== 'host') headers[k] = [].concat(v).join(', ')
+    fetch(upstream + req.url, { method: req.method, headers, body: bodiless ? undefined : Readable.toWeb(req), ...(bodiless ? {} : { duplex: 'half' }) })
+      .then(answer => {
+        const out = {}; answer.headers.forEach((v, k) => { if (k !== 'content-encoding' && k !== 'transfer-encoding' && k !== 'connection') out[k] = v })
+        res.writeHead(answer.status, out)
+        if (answer.body) Readable.fromWeb(answer.body).pipe(res); else res.end()
+      })
+      .catch(e => { res.writeHead(502); res.end(String(e)) })
+    return
+  }
   if (upstream && p.startsWith('/sb/')) {
     relayed++
     const bodiless = req.method === 'GET' || req.method === 'HEAD'

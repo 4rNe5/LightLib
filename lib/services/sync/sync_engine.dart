@@ -497,7 +497,7 @@ class SyncEngine {
   SyncEngine({
     required this.local,
     required this.remote,
-    this.storageLimit = 950 * 1024 * 1024,
+    this.storageLimit = 9 * 1024 * 1024 * 1024,
     this.mergeChunk = 400,
     this.massDeleteFloor = 3,
     this.massDeleteShare = 0.25,
@@ -511,8 +511,8 @@ class SyncEngine {
   final SyncLocal local;
   final SyncRemote remote;
 
-  /// Bytes of book files the remote may hold (Supabase's free plan has
-  /// 1 GB of storage).
+  /// Bytes of book files the remote may hold (the files are in Cloudflare
+  /// R2, whose free plan holds 10 GB; cloudflare/files.js).
   final int storageLimit;
 
   /// Translations sent per request.
