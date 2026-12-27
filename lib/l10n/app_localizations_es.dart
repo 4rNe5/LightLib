@@ -2478,7 +2478,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get claudeThinkingHint =>
-      '«Velocidad» responde sin pensar (Opus siempre piensa un poco). Cuanto más piensa, mejor el matiz, más tarda cada petición y más cuesta (los tokens de pensamiento se cobran como salida).';
+      '«Velocidad» responde sin pensar (Opus y Sonnet 5.6 siempre piensan un poco). Cuanto más piensa, mejor el matiz, más tarda cada petición y más cuesta (los tokens de pensamiento se cobran como salida).';
 
   @override
   String claudeUsageRequests(int count) {

@@ -2397,7 +2397,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get claudeThinkingHint =>
-      '속도 우선은 생각 없이 바로 답합니다(Opus는 항상 조금 생각합니다). 더 생각할수록 뉘앙스를 잘 살리지만 요청마다 시간이 더 걸리고 비용도 늘어납니다 (생각 토큰은 출력 요금).';
+      '속도 우선은 생각 없이 바로 답합니다(Opus와 Sonnet 5.6은 항상 조금 생각합니다). 더 생각할수록 뉘앙스를 잘 살리지만 요청마다 시간이 더 걸리고 비용도 늘어납니다 (생각 토큰은 출력 요금).';
 
   @override
   String claudeUsageRequests(int count) {

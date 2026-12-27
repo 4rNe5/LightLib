@@ -2393,7 +2393,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get claudeThinkingHint =>
-      '速度優先は考えずにすぐ答えます（Opus は常に少し考えます）。長く考えるほどニュアンスが良くなりますが、リクエストごとの時間と費用が増えます（思考トークンは出力料金）。';
+      '速度優先は考えずにすぐ答えます（Opus と Sonnet 5.6 は常に少し考えます）。長く考えるほどニュアンスが良くなりますが、リクエストごとの時間と費用が増えます（思考トークンは出力料金）。';
 
   @override
   String claudeUsageRequests(int count) {

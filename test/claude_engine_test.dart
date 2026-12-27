@@ -116,6 +116,18 @@ void main() {
           reason: 'room for what it thinks');
       expect(request(haiku, GeminiThinking.speed)['max_tokens'], 5000);
 
+      // The 5.6 models refuse both ways of turning it off (400).
+      for (final id in ['claude-sonnet-5-6', 'claude-opus-5-6']) {
+        final m = claudeModelFor(id);
+        expect(m.id, id, reason: 'offered');
+        for (final t in GeminiThinking.values) {
+          final r = request(m, t);
+          expect(r['model'], id);
+          expect(r.containsKey('thinking'), isFalse, reason: '$id $t');
+          expect(r['max_tokens'], 5000 + GeminiModel.thinkingRoom(t));
+        }
+      }
+
       final careful = request(sonnet, GeminiThinking.quality);
       expect(careful.containsKey('thinking'), isFalse);
       expect((careful['output_config'] as Map)['effort'], 'high');
@@ -168,6 +180,14 @@ void main() {
       final cut = claudeResult(
           Map<String, Object?>.from(_said('{"tr', stop: 'max_tokens')));
       expect(cut.finishReason, 'MAX_TOKENS');
+      // A 200 whose answer never fitted its schema: nothing of it is used,
+      // what it cost is counted.
+      final unfit = claudeResult(Map<String, Object?>.from(_said('{"names":[]}',
+          stop: 'schema_enforcement_failed', output: 90)));
+      expect(unfit.text, isEmpty);
+      expect(unfit.block, isNull);
+      expect(unfit.finishReason, 'schema_enforcement_failed');
+      expect(unfit.billedOutput, 90);
     });
 
     test('errors by what can be done about them', () {
@@ -201,6 +221,17 @@ void main() {
       expect(sonnet.cost(1000000, 0, cached: 1000000),
           closeTo(sonnet.inputPrice * sonnet.cacheReadShare, 1e-9));
       expect(claudeModelFor('no-such-model').id, claudeModels.first.id);
+      expect(claudeModels.first.id, 'claude-sonnet-5-5',
+          reason: 'the one a reader starts with');
+      // Of a million tokens, all of them read from the cache.
+      double cached(String id) =>
+          claudeModelFor(id).cost(1000000, 0, cached: 1000000);
+      expect(cached('claude-sonnet-5-6'), closeTo(0.10, 1e-9));
+      expect(cached('claude-opus-5-6'), closeTo(0.20, 1e-9));
+      expect(claudeModelFor('claude-sonnet-5-6').cost(1000000, 1000000),
+          closeTo(12, 1e-9));
+      expect(claudeModelFor('claude-opus-5-6').cost(1000000, 1000000),
+          closeTo(24, 1e-9));
     });
   });
 

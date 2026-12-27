@@ -394,7 +394,11 @@ debug key (only CI signs releases).
 - Claude (Messages API, `claude_api.dart`): no thinking is asked for
   differently by model (`ClaudeQuiet`: Haiku `disabled`, Sonnet
   `between_tools`, Opus cannot - it thought nothing at effort `low`
-  anyway); `temperature` is not sent; a schema's objects are closed and
+  anyway); Sonnet 5.6 and Opus 5.6 refuse both (`never`: effort `low` is
+  the least), cost what their 5.5 does, and can end a schema's answer
+  with `schema_enforcement_failed` (a 200; its text is not used) - from
+  the documentation, neither was called or compared on a book yet;
+  `temperature` is not sent; a schema's objects are closed and
   carry no sizes (`claudeSchema`); a key not tied to a workspace needs
   `anthropic-workspace-id` (the error says so: `badKey`, shown as it
   is); "credit balance is too low" is the one error that ends the key

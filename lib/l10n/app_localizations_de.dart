@@ -2483,7 +2483,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get claudeThinkingHint =>
-      '„Tempo“ antwortet ohne Nachdenken (Opus denkt immer ein wenig). Je länger es nachdenkt, desto besser die Nuancen, desto länger dauert jede Anfrage und desto höher die Kosten (Denk-Tokens zählen als Ausgabe).';
+      '„Tempo“ antwortet ohne Nachdenken (Opus und Sonnet 5.6 denken immer ein wenig). Je länger es nachdenkt, desto besser die Nuancen, desto länger dauert jede Anfrage und desto höher die Kosten (Denk-Tokens zählen als Ausgabe).';
 
   @override
   String claudeUsageRequests(int count) {

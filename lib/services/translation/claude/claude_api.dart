@@ -17,7 +17,8 @@ enum ClaudeQuiet {
   /// `thinking: {type: between_tools}`: no thinking before the answer.
   betweenTools,
 
-  /// It always thinks as much as the effort has it think.
+  /// It always thinks as much as the effort has it think: `disabled` and
+  /// `between_tools` are both refused (400).
   never,
 }
 
@@ -57,6 +58,9 @@ class ClaudeModel {
 /// Sonnet read best, for about one and a half times what Gemini 3.5
 /// Flash costs; Haiku read about as well as that Flash for a tenth of
 /// it; Opus did not read better than Sonnet for twice Sonnet's price.
+/// The 5.6 models stand after their own 5.5: the same prices, but they
+/// always think a little (billed as output), and they were not compared
+/// on a book.
 const claudeModels = <ClaudeModel>[
   ClaudeModel(
       id: 'claude-sonnet-5-5',
@@ -65,6 +69,13 @@ const claudeModels = <ClaudeModel>[
       outputPrice: 10,
       cacheReadShare: 0.05,
       quiet: ClaudeQuiet.betweenTools),
+  ClaudeModel(
+      id: 'claude-sonnet-5-6',
+      label: 'Claude Sonnet 5.6',
+      inputPrice: 2,
+      outputPrice: 10,
+      cacheReadShare: 0.05,
+      quiet: ClaudeQuiet.never),
   ClaudeModel(
       id: 'claude-haiku-5-5',
       label: 'Claude Haiku 5.5',
@@ -75,6 +86,13 @@ const claudeModels = <ClaudeModel>[
   ClaudeModel(
       id: 'claude-opus-5-5',
       label: 'Claude Opus 5.5',
+      inputPrice: 4,
+      outputPrice: 20,
+      cacheReadShare: 0.05,
+      quiet: ClaudeQuiet.never),
+  ClaudeModel(
+      id: 'claude-opus-5-6',
+      label: 'Claude Opus 5.6',
       inputPrice: 4,
       outputPrice: 20,
       cacheReadShare: 0.05,
@@ -172,11 +190,14 @@ Map<String, Object?> claudeRequest({
 
 /// What a 200 response says. A refusal (`stop_reason: refusal`) is the
 /// API declining under its own policy: [GeminiBlockKind.prohibited], as
-/// with Gemini, and the paragraph is kept as written.
+/// with Gemini, and the paragraph is kept as written. An answer the 5.6
+/// models could not make fit its schema (`schema_enforcement_failed`, a
+/// 200 all the same) may be cut anywhere: none of it is text.
 GeminiResult claudeResult(Map<String, Object?> json) {
   final content = json['content'];
+  final stop = json['stop_reason']?.toString();
   final text = StringBuffer();
-  if (content is List) {
+  if (content is List && stop != 'schema_enforcement_failed') {
     for (final block in content) {
       if (block is Map && block['type'] == 'text') text.write(block['text']);
     }
@@ -188,7 +209,6 @@ GeminiResult claudeResult(Map<String, Object?> json) {
   final thought = details is Map && details['thinking_tokens'] is num
       ? (details['thinking_tokens'] as num).toInt()
       : 0;
-  final stop = json['stop_reason']?.toString();
   return GeminiResult(
     text: text.toString(),
     finishReason: switch (stop) {

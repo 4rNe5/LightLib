@@ -2490,7 +2490,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get claudeThinkingHint =>
-      '« Vitesse » répond sans réfléchir (Opus réfléchit toujours un peu). Plus il réfléchit, meilleures sont les nuances, plus chaque requête est longue et coûteuse (les tokens de réflexion sont facturés en sortie).';
+      '« Vitesse » répond sans réfléchir (Opus et Sonnet 5.6 réfléchissent toujours un peu). Plus il réfléchit, meilleures sont les nuances, plus chaque requête est longue et coûteuse (les tokens de réflexion sont facturés en sortie).';
 
   @override
   String claudeUsageRequests(int count) {
