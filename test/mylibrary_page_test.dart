@@ -147,13 +147,15 @@ void main() {
     expect(await tester.runAsync(() => db.getGenre('a')), 'lightNovel');
 
     Navigator.of(tester.element(find.text('Genre'))).pop();
-    for (var i = 0; i < 6; i++) {
+    // The library reloads from the database: on a busy machine (CI) 0.3 s
+    // was once not enough, so up to ten seconds until the chip is there.
+    final chip = find.byKey(const ValueKey('genreFilter-lightNovel'));
+    for (var i = 0; i < 200 && (i < 6 || chip.evaluate().isEmpty); i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
     }
-    expect(
-        find.byKey(const ValueKey('genreFilter-lightNovel')), findsOneWidget);
+    expect(chip, findsOneWidget);
 
     // Filtering by the genre hides the bento and the other books.
     await tester.tap(find.byKey(const ValueKey('genreFilter-lightNovel')));
