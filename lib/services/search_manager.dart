@@ -1,12 +1,14 @@
 // Dart imports:
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpClient, HttpException;
 
 // Flutter imports:
 import 'package:flutter/foundation.dart';
 
 // Package imports:
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
@@ -473,19 +475,47 @@ class _AsAccount extends Interceptor {
   }
 }
 
+/// A client and what the mirrors' gates gave it to be let through.
+class _ZlibraryLine {
+  _ZlibraryLine(this.dio, ZlibraryAccount account) {
+    dio.interceptors.add(_AsAccount(account));
+  }
+
+  final Dio dio;
+  final Map<String, Map<String, String>> _passes = {};
+
+  /// Keeps the gate's cookies in [header] for [origin], a newer one in
+  /// place of the older of its name.
+  void remember(String origin, String? header) {
+    final cookies = parseCookieHeader(header);
+    if (cookies.isNotEmpty) (_passes[origin] ??= {}).addAll(cookies);
+  }
+
+  void forget(String origin) => _passes.remove(origin);
+
+  /// [headers] with the cookies kept for [origin], and for no other host.
+  Map<String, String>? headersFor(String origin,
+      [Map<String, String>? headers]) {
+    final cookies = _passes[origin];
+    if (cookies == null) return headers;
+    return {...?headers, 'Cookie': cookieHeader(cookies)};
+  }
+}
+
 /// Z-Library: mirrors sit behind a DiamWall proof-of-work gate, so the
 /// provider solves the 503 challenge headlessly (no webview) before
 /// parsing results. It still yields an empty result when every mirror
 /// fails instead of failing the whole search.
 class ZlibraryProvider implements SearchProvider {
   ZlibraryProvider({Dio? dio, List<String>? mirrors, ZlibraryAccount? account})
-      : _dio = dio ??
-            createDioWithLogging(
-                options: BaseOptions(
-              connectTimeout: const Duration(seconds: 15),
-              receiveTimeout: const Duration(seconds: 30),
-              headers: _browserHeaders,
-            )),
+      : this._(dio == null && account == null ? _shared : null,
+            dio: dio, mirrors: mirrors, account: account);
+
+  ZlibraryProvider._(_ZlibraryLine? line,
+      {Dio? dio, List<String>? mirrors, ZlibraryAccount? account})
+      : _line = line ??
+            _ZlibraryLine(
+                dio ?? _keptOpen(), account ?? ZlibraryAccount.instance),
         // Signing in and the profile carry the password and the session:
         // never through the client that writes requests to the log.
         _accountDio = dio ??
@@ -497,9 +527,34 @@ class ZlibraryProvider implements SearchProvider {
         _mirrors = mirrors,
         _account = account ?? ZlibraryAccount.instance,
         _solver = DiamWallSolver() {
-    final asAccount = _AsAccount(_account);
-    _dio.interceptors.add(asAccount);
-    if (!identical(_accountDio, _dio)) _accountDio.interceptors.add(asAccount);
+    if (!identical(_accountDio, _dio)) {
+      _accountDio.interceptors.add(_AsAccount(_account));
+    }
+  }
+
+  /// The line every provider of the app talks over. Each search, book
+  /// page and download makes a provider of its own; with a client of its
+  /// own as well, a book's page began with a name lookup, a handshake and
+  /// the gate's puzzle although the search had just been through all
+  /// three with that very mirror.
+  static final _ZlibraryLine _shared =
+      _ZlibraryLine(_keptOpen(), ZlibraryAccount.instance);
+
+  /// A client whose connections stay open while results are read (Dio
+  /// closes them after 3 s).
+  static Dio _keptOpen() {
+    final dio = createDioWithLogging(
+        options: BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
+      headers: _browserHeaders,
+    ));
+    if (!kIsWeb) {
+      dio.httpClientAdapter = IOHttpClientAdapter(
+          createHttpClient: () =>
+              HttpClient()..idleTimeout = const Duration(minutes: 2));
+    }
+    return dio;
   }
 
   final AppLogger _logger = AppLogger();
@@ -521,7 +576,8 @@ class ZlibraryProvider implements SearchProvider {
     );
   }
 
-  final Dio _dio;
+  final _ZlibraryLine _line;
+  Dio get _dio => _line.dio;
   final List<String>? _mirrors;
   final DiamWallSolver _solver;
 
@@ -682,13 +738,24 @@ class ZlibraryProvider implements SearchProvider {
   /// resolved CDN download URL and `isFastDownload` true - the resolved
   /// link serves the file directly, exactly like libgen's get.php.
   /// Null when every mirror fails or the page cannot be parsed.
+  ///
+  /// The mirror the result came from is the one most likely to answer
+  /// (on some networks the only one the others' gates leave), so a
+  /// request to it that fails on the way is made again; the other mirrors
+  /// are asked beside it once it has failed or let [hedgeAfter] pass. On
+  /// a phone whose line was full (a book being uploaded) a name lookup
+  /// took 12 s to fail, and one try at each mirror in turn never got
+  /// past the second one.
   Future<BookInfoData?> bookInfo(
     String url, {
-    Duration timeout = const Duration(seconds: 20),
+    Duration timeout = const Duration(seconds: 45),
+    Duration hedgeAfter = const Duration(seconds: 6),
+    Duration retryPause = const Duration(seconds: 1),
   }) async {
     final cancellation = CancelToken();
     try {
-      return await _bookInfo(url, cancellation).timeout(timeout, onTimeout: () {
+      return await _bookInfo(url, cancellation, hedgeAfter, retryPause)
+          .timeout(timeout, onTimeout: () {
         _logger.warning('Z-Library book page timed out',
             tag: 'ZlibraryProvider', metadata: {'url': url});
         return null;
@@ -698,38 +765,98 @@ class ZlibraryProvider implements SearchProvider {
     }
   }
 
-  Future<BookInfoData?> _bookInfo(String url, CancelToken cancellation) async {
-    final available = _mirrors ?? await _resolveMirrors();
-    final origin = Uri.parse(url).origin;
-    // Start with the mirror that actually returned this result. Only use
-    // configured mirrors, retaining the user's disabled-host choices.
-    final mirrors = [
-      ...available.where((mirror) => Uri.parse(mirror).origin == origin),
-      ...available.where((mirror) => Uri.parse(mirror).origin != origin),
-    ];
+  static const _originTries = 3;
+
+  Future<BookInfoData?> _bookInfo(String url, CancelToken cancellation,
+      Duration hedgeAfter, Duration retryPause) async {
+    final (:from, :others) =
+        _byOrigin(_mirrors ?? await _resolveMirrors(), url);
     final path = Uri.parse(url).path;
 
-    for (final mirror in mirrors) {
-      if (cancellation.isCancelled) return null;
-      try {
-        var response =
-            await _getPastGate('$mirror$path', cancelToken: cancellation);
-        if (_blocked(mirror, response)) continue;
-        response = await _passDiamWall(mirror, response, '$mirror$path',
-            cancelToken: cancellation);
-        if (response.statusCode != 200) continue;
-        final pageUrl = '$mirror$path';
-        final data = parseBookPage(response.data.toString(), mirror, pageUrl);
-        if (data != null) return data;
-      } catch (error) {
-        if (cancellation.isCancelled) return null;
+    final found = Completer<BookInfoData?>();
+    final originDone = Completer<void>();
+    Future<void> askOrigin() async {
+      for (final mirror in from) {
+        for (var i = 0; i < _originTries && !found.isCompleted; i++) {
+          if (i > 0) await Future<void>.delayed(retryPause);
+          if (cancellation.isCancelled || found.isCompleted) return;
+          final (:data, :answered) =
+              await _readBookPage(mirror, path, cancellation);
+          if (data != null && !found.isCompleted) found.complete(data);
+          if (answered) break;
+          // It failed on the way: the others need not wait any longer.
+          if (!originDone.isCompleted) originDone.complete();
+        }
+      }
+      if (!originDone.isCompleted) originDone.complete();
+    }
+
+    Future<void> askOthers() async {
+      if (from.isNotEmpty) {
+        await originDone.future.timeout(hedgeAfter, onTimeout: () {});
+      }
+      for (final mirror in others) {
+        if (cancellation.isCancelled || found.isCompleted) return;
+        final page = await _readBookPage(mirror, path, cancellation);
+        if (page.data != null && !found.isCompleted) found.complete(page.data);
+      }
+    }
+
+    unawaited(Future.wait([askOrigin(), askOthers()]).then((_) {
+      if (!found.isCompleted) found.complete(null);
+    }, onError: (Object e, StackTrace s) {
+      if (!found.isCompleted) found.completeError(e, s);
+    }));
+    return found.future;
+  }
+
+  /// [available] apart: the mirror that returned [url], and the rest.
+  /// Only configured mirrors, retaining the user's disabled-host choices.
+  ({List<String> from, List<String> others}) _byOrigin(
+      List<String> available, String url) {
+    final origin = Uri.parse(url).origin;
+    bool same(String mirror) => Uri.parse(mirror).origin == origin;
+    return (
+      from: available.where(same).toSet().toList(),
+      others: available.where((mirror) => !same(mirror)).toList(),
+    );
+  }
+
+  /// One mirror's page of a book. [answered] is false when the request
+  /// failed on the way (no address, no connection, cut off), which a
+  /// second try may get past; a mirror's refusal is an answer.
+  Future<({BookInfoData? data, bool answered})> _readBookPage(
+      String mirror, String path, CancelToken cancellation) async {
+    final pageUrl = '$mirror$path';
+    final Response response;
+    try {
+      final first = await _getPastGate(pageUrl, cancelToken: cancellation);
+      if (_blocked(mirror, first)) return (data: null, answered: true);
+      response = await _passDiamWall(mirror, first, pageUrl,
+          cancelToken: cancellation);
+    } catch (error) {
+      if (!cancellation.isCancelled) {
         _logger.warning('Z-Library book page failed',
             tag: 'ZlibraryProvider',
             error: error,
             metadata: {'mirror': mirror});
       }
+      return (data: null, answered: false);
     }
-    return null;
+    if (response.statusCode != 200) {
+      _logger.warning('Z-Library book page answered with a non-200',
+          tag: 'ZlibraryProvider',
+          metadata: {'mirror': mirror, 'status': response.statusCode});
+      return (data: null, answered: true);
+    }
+    try {
+      final data = parseBookPage(response.data.toString(), mirror, pageUrl);
+      return (data: data, answered: true);
+    } catch (error) {
+      _logger.warning('Z-Library book page could not be parsed',
+          tag: 'ZlibraryProvider', error: error, metadata: {'mirror': mirror});
+      return (data: null, answered: true);
+    }
   }
 
   /// GETs [url], solving a DiamWall 503 (once) and a second 503 on the
@@ -792,11 +919,22 @@ class ZlibraryProvider implements SearchProvider {
     final start = Uri.parse(url);
     var at = start;
     var away = false;
-    var sent = headers;
-    var response = await _dio.get(url,
+    // A solved challenge's cookies let the next pages through too, as in
+    // a browser, which keeps them for the whole site.
+    _line.remember(start.origin, headers?['Cookie']);
+    var sent = _line.headersFor(start.origin, headers);
+    Future<Response> first() => _dio.get(url,
         queryParameters: queryParameters,
         cancelToken: cancelToken,
         options: options(sent));
+    Response response;
+    try {
+      response = await first();
+    } on DioException catch (e) {
+      // A connection kept open that the mirror had closed meanwhile.
+      if (e.error is! HttpException) rethrow;
+      response = await first();
+    }
     for (var hop = 0; hop < 5; hop++) {
       final status = response.statusCode ?? 0;
       if (status < 300 || status >= 400) break;
@@ -808,14 +946,8 @@ class ZlibraryProvider implements SearchProvider {
       if (!pagesOnly && !(sameHost && (status == 307 || status == 308))) {
         break;
       }
-      final gate = DiamWallSolver.cookieHeaderFrom(response);
-      sent = sameHost
-          ? {
-              ...?sent,
-              if (gate != null)
-                'Cookie': [sent?['Cookie'], gate].whereType<String>().join('; '),
-            }
-          : null;
+      _line.remember(at.origin, DiamWallSolver.cookieHeaderFrom(response));
+      sent = _line.headersFor(to.origin, sameHost ? sent : null);
       response = await _dio.get(
         to.toString(),
         // The 307 back to the same page usually drops the query: keep the
@@ -841,6 +973,7 @@ class ZlibraryProvider implements SearchProvider {
         response.statusCode ?? 0, response.data.toString())) {
       return false;
     }
+    _line.forget(Uri.parse(mirror).origin);
     _logger.warning('Z-Library blocked this network; trying next mirror',
         tag: 'ZlibraryProvider',
         metadata: {'mirror': mirror, 'status': response.statusCode});
@@ -1000,12 +1133,19 @@ class ZlibraryProvider implements SearchProvider {
   /// visible (actions section) ones first. Empty when the page cannot
   /// be fetched or parsed on any mirror.
   Future<List<String>> _allDownloadLinks(String bookPageUrl) async {
-    final mirrors = _mirrors ?? await _resolveMirrors();
+    final (:from, :others) =
+        _byOrigin(_mirrors ?? await _resolveMirrors(), bookPageUrl);
+    // The mirror the page was read from first, and again when the request
+    // failed on the way: see [bookInfo].
+    final mirrors = [...from, ...from, ...others];
+    final answered = <String>{};
     final path = Uri.parse(bookPageUrl).path;
 
     for (final mirror in mirrors) {
+      if (answered.contains(mirror)) continue;
       try {
         var response = await _getPastGate('$mirror$path');
+        answered.add(mirror);
         if (_blocked(mirror, response)) continue;
         response = await _passDiamWall(mirror, response, '$mirror$path');
         if (response.statusCode != 200) {

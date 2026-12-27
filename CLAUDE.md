@@ -568,6 +568,17 @@ debug key (only CI signs releases).
   `ANDROID_I_WANT_MY_TCG=yes`, `-accel off`); the container's proxy is
   reached with `settings put global http_proxy 10.0.2.2:<port>`, and it
   passes *.supabase.co's TLS through untouched.
+- "Some books' pages do not load" was not about the books: every one of
+  the four tries in the owner's log fell while sync was uploading a book
+  over LTE, when a name lookup took 12 s to fail - and the page had 20 s
+  in all, one try per mirror, in turn (five of seven answer 517 on his
+  network). `bookInfo` asks the result's own mirror up to three times,
+  the others beside it, in 45 s; all providers share one line
+  (`_ZlibraryLine`: connections kept open, the gate's cookies per host,
+  never the account's), so a page after a search needs no lookup and no
+  puzzle. And a failure was kept by `bookInfoProvider`: the same book
+  showed it again without a request. Match a log's failures by time with
+  what else the app was doing before looking at the page itself.
 - Z-Library's id is not an MD5: nothing to hold a file's checksum against
   (`_isMd5`).
 - Z-Library's book page, signed in, shows the account's picture first,
