@@ -129,6 +129,75 @@ void main() {
         reason: 'timed-out work must not continue to more mirrors');
   }, timeout: const Timeout(Duration(seconds: 3)));
 
+  // The owner's log of 2026-12-27: while a book was being uploaded each
+  // name lookup took 12 s to fail, and the page's 20 s were spent on one
+  // failed try at the mirror that worked and half a try at another.
+  group('book details on a line that fails now and then', () {
+    final html = File('test/fixtures/zlib_book_page.html').readAsStringSync();
+
+    /// Answers like [html]'s mirror; the first [cut] connections are cut.
+    Future<({String url, List<HttpRequest> seen})> mirror(
+        {int cut = 0,
+        Duration delay = Duration.zero,
+        int status = 200}) async {
+      final seen = <HttpRequest>[];
+      final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      s.listen((r) async {
+        seen.add(r);
+        if (seen.length <= cut) {
+          (await r.response.detachSocket(writeHeaders: false)).destroy();
+          return;
+        }
+        await Future<void>.delayed(delay);
+        r.response.statusCode = status;
+        r.response.write(html);
+        await r.response.close();
+      });
+      addTearDown(() => s.close(force: true));
+      return (url: 'http://127.0.0.1:${s.port}', seen: seen);
+    }
+
+    const quick = Duration(milliseconds: 20);
+
+    test('the mirror of the result is asked again', () async {
+      // Each try sends a cut-off request once more: 3 cuts, 2 tries.
+      final origin = await mirror(cut: 3);
+      final result = await ZlibraryProvider(mirrors: [origin.url])
+          .bookInfo('${origin.url}/book/1/x.html', retryPause: quick);
+      expect(result, isNotNull);
+      expect(origin.seen, hasLength(4));
+    });
+
+    test('another mirror is asked beside one that does not answer',
+        () async {
+      final origin = await mirror(delay: const Duration(seconds: 2));
+      final other = await mirror();
+      final clock = Stopwatch()..start();
+      final result = await ZlibraryProvider(mirrors: [origin.url, other.url])
+          .bookInfo('${origin.url}/book/1/x.html', hedgeAfter: quick);
+      expect(result, isNotNull);
+      expect(clock.elapsedMilliseconds, lessThan(1500));
+      expect(other.seen, hasLength(1));
+    });
+
+    test('a refusal is an answer: not asked again', () async {
+      final origin = await mirror(status: 404);
+      final other = await mirror();
+      final result = await ZlibraryProvider(mirrors: [origin.url, other.url])
+          .bookInfo('${origin.url}/book/1/x.html', retryPause: quick);
+      expect(result, isNotNull);
+      expect(origin.seen, hasLength(1));
+    });
+
+    test('nothing anywhere ends in null', () async {
+      final origin = await mirror(status: 404);
+      final other = await mirror(status: 404);
+      final result = await ZlibraryProvider(mirrors: [origin.url, other.url])
+          .bookInfo('${origin.url}/book/1/x.html');
+      expect(result, isNull);
+    });
+  });
+
   final challenge =
       File('test/fixtures/diamwall_challenge.html').readAsStringSync();
   final results =
@@ -309,6 +378,38 @@ void main() {
       // That host's own gate is passed with its own cookie.
       expect(seenThere.last.headers.value('cookie'), '__diamwall=0xabc');
     });
+  });
+
+  test('a book page after a search: the same connection, no second puzzle',
+      () async {
+    final page = File('test/fixtures/zlib_book_page.html').readAsStringSync();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final ports = <int>{};
+    var puzzles = 0;
+    server.listen((r) async {
+      ports.add(r.connectionInfo!.remotePort);
+      if (r.headers.value('cookie')?.contains('c_token=') != true) {
+        puzzles++;
+        r.response
+          ..statusCode = 503
+          ..write(challenge);
+      } else {
+        r.response.write(r.uri.path.startsWith('/s/') ? results : page);
+      }
+      await r.response.close();
+    });
+    final url = 'http://127.0.0.1:${server.port}';
+    // As the app does: a provider for the search, another for the page.
+    final books = await ZlibraryProvider(mirrors: [url])
+        .search(const SearchQuery(text: 'flutter'));
+    expect(books, isNotEmpty);
+    await Future<void>.delayed(const Duration(seconds: 4));
+    final info =
+        await ZlibraryProvider(mirrors: [url]).bookInfo('$url/book/1/x.html');
+    expect(info, isNotNull);
+    expect(puzzles, 1);
+    expect(ports, hasLength(1));
   });
 
   group('DiamWallSolver.solve', () {

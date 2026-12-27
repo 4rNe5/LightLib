@@ -435,8 +435,26 @@ final searchProviderToggles = FutureProvider<Set<SearchProviderId>>(
 // list made every Z-Library result on a new mirror fail. Routing also
 // matters because handing a provider's URL to Anna's used to swap its
 // host for an AA mirror that does not carry the book (404 city).
-final bookInfoProvider =
-    FutureProvider.family<BookInfoData, String>((ref, url) async {
+//
+// A page that was read is kept; one that was not is forgotten when its
+// screen closes. Kept as well, the failure was what the book showed from
+// then on, without a single request, until "refresh" was pressed.
+final bookInfoProvider = FutureProvider.autoDispose
+    .family<BookInfoData, String>((ref, url) async {
+  final kept = ref.keepAlive();
+  try {
+    return await ref.read(bookInfoReader)(ref, url);
+  } catch (_) {
+    kept.close();
+    rethrow;
+  }
+});
+
+/// Reads a book's page (replaceable in tests).
+final bookInfoReader =
+    Provider<Future<BookInfoData> Function(Ref, String)>((_) => _readBookInfo);
+
+Future<BookInfoData> _readBookInfo(Ref ref, String url) async {
   final route = await routeBookDetail(url);
   switch (route) {
     case BookDetailRoute.libgen:
@@ -462,7 +480,7 @@ final bookInfoProvider =
       final donationKey = ref.watch(donationKeyProvider);
       return annasArchieve.bookInfo(url: url, donationKey: donationKey);
   }
-});
+}
 
 // My Library Database Providers
 final myLibraryProvider = FutureProvider((ref) async {
