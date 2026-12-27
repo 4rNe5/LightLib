@@ -720,7 +720,7 @@
   "claudeWorkspace": "ID de l'espace de travail (facultatif)",
   "claudeWorkspaceHint": "Uniquement pour une clé qui n'est pas liée à un espace de travail (wrkspc_…). Sinon, laissez vide.",
   "claudeModelInfo": "Par million de tokens : ${input} en entrée / ${output} en sortie",
-  "claudeThinkingHint": "« Vitesse » répond sans réfléchir (Opus réfléchit toujours un peu). Plus il réfléchit, meilleures sont les nuances, plus chaque requête est longue et coûteuse (les tokens de réflexion sont facturés en sortie).",
+  "claudeThinkingHint": "« Vitesse » répond sans réfléchir (Opus et Sonnet 5.6 réfléchissent toujours un peu). Plus il réfléchit, meilleures sont les nuances, plus chaque requête est longue et coûteuse (les tokens de réflexion sont facturés en sortie).",
   "claudeUsageRequests": "Requêtes {count}",
   "claudeUsageRefused": "Paragraphes refusés {count}",
   "claudeCostToday": "Coût aujourd'hui : environ {cost}",

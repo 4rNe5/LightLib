@@ -720,7 +720,7 @@
   "claudeWorkspace": "Workspace-ID (optional)",
   "claudeWorkspaceHint": "Nur für einen Schlüssel, der an keinen Workspace gebunden ist (wrkspc_…). Sonst leer lassen.",
   "claudeModelInfo": "Pro Million Tokens: ${input} rein / ${output} raus",
-  "claudeThinkingHint": "„Tempo“ antwortet ohne Nachdenken (Opus denkt immer ein wenig). Je länger es nachdenkt, desto besser die Nuancen, desto länger dauert jede Anfrage und desto höher die Kosten (Denk-Tokens zählen als Ausgabe).",
+  "claudeThinkingHint": "„Tempo“ antwortet ohne Nachdenken (Opus und Sonnet 5.6 denken immer ein wenig). Je länger es nachdenkt, desto besser die Nuancen, desto länger dauert jede Anfrage und desto höher die Kosten (Denk-Tokens zählen als Ausgabe).",
   "claudeUsageRequests": "Anfragen {count}",
   "claudeUsageRefused": "Abgelehnte Absätze {count}",
   "claudeCostToday": "Kosten heute etwa {cost}",

@@ -714,7 +714,7 @@
   "claudeWorkspace": "ワークスペース ID（任意）",
   "claudeWorkspaceHint": "キーが特定のワークスペースに紐づいていない場合だけ入力します (wrkspc_…)。それ以外は空のままで。",
   "claudeModelInfo": "100万トークンあたり 入力 ${input} / 出力 ${output}",
-  "claudeThinkingHint": "速度優先は考えずにすぐ答えます（Opus は常に少し考えます）。長く考えるほどニュアンスが良くなりますが、リクエストごとの時間と費用が増えます（思考トークンは出力料金）。",
+  "claudeThinkingHint": "速度優先は考えずにすぐ答えます（Opus と Sonnet 5.6 は常に少し考えます）。長く考えるほどニュアンスが良くなりますが、リクエストごとの時間と費用が増えます（思考トークンは出力料金）。",
   "claudeUsageRequests": "リクエスト {count}回",
   "claudeUsageRefused": "拒否された段落 {count}",
   "claudeCostToday": "今日の料金 約 {cost}",
