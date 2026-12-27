@@ -2006,6 +2006,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String syncUnfinished(int count) {
+    return '$count 件が未完了';
+  }
+
+  @override
+  String get syncNetworkLost => 'ネットワーク接続が切れたため、同期を完了できませんでした。次の同期で続きから行います。';
+
+  @override
   String get syncUpToDate => 'すべて最新です。';
 
   @override

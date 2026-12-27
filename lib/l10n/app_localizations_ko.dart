@@ -2010,6 +2010,14 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String syncUnfinished(int count) {
+    return '$count건은 끝내지 못함';
+  }
+
+  @override
+  String get syncNetworkLost => '네트워크 연결이 끊겨 동기화를 마치지 못했습니다. 다음 동기화 때 이어서 합니다.';
+
+  @override
   String get syncUpToDate => '모두 최신 상태입니다.';
 
   @override

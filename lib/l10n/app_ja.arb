@@ -596,6 +596,8 @@
   "syncStageDownloading": "本をダウンロード中 {done}/{total}",
   "syncStageTranslations": "翻訳 {done}/{total}",
   "syncSummary": "本 ↑{up} ↓{down} · 位置 ↑{positionsUp} ↓{positionsDown} · 翻訳 ↑{translationsUp} ↓{translationsDown} · 用語集 ↑{glossariesUp} ↓{glossariesDown}",
+  "syncUnfinished": "{count} 件が未完了",
+  "syncNetworkLost": "ネットワーク接続が切れたため、同期を完了できませんでした。次の同期で続きから行います。",
   "syncUpToDate": "すべて最新です。",
   "syncDoneTitle": "同期完了",
   "translationSavedOnly": "これまでに保存された翻訳を表示しています。残りを翻訳するには翻訳エンジンを設定してください。",

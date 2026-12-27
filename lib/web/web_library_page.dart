@@ -124,7 +124,7 @@ class _WebLibraryPageState extends State<WebLibraryPage> {
     final l10n = AppLocalizations.of(context);
     _say(report.errors.isEmpty
         ? '${l10n.syncDoneTitle} · ${syncSummaryText(l10n, report)}'
-        : l10n.syncFailed(report.errors.first));
+        : syncFailureText(l10n, report));
   }
 
   void _say(String text) {
@@ -1182,7 +1182,7 @@ class _Account extends StatelessWidget {
     } else {
       final progress = sync.progress;
       final last = sync.lastRun;
-      final failed = sync.lastError;
+      final failed = sync.failureText(l10n);
       body = Row(
         children: [
           Expanded(
@@ -1198,11 +1198,10 @@ class _Account extends StatelessWidget {
                 Text(
                   progress != null
                       ? syncProgressText(l10n, progress)
-                      : failed != null
-                          ? l10n.syncFailed(failed)
-                          : last != null
+                      : failed ??
+                          (last != null
                               ? l10n.webSyncedAt(_time(last))
-                              : l10n.syncTitle,
+                              : l10n.syncTitle),
                   key: const ValueKey('webSyncStatus'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

@@ -36,6 +36,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+// Project imports:
+import 'package:openlib/services/sync/network_retry.dart';
+
 class RemoteBook {
   const RemoteBook({
     required this.md5,
@@ -264,6 +267,10 @@ abstract class SyncRemote {
   Future<void> markDeleted(String md5);
   Future<void> uploadBook(String md5, String format, Uint8List bytes);
 
+  /// Whether the whole file is there already (one sent by a run that was
+  /// cut off before it could put the book's row).
+  Future<bool> hasBookFile(String md5, String format);
+
   /// The file; [onProgress] hears how much of it has come.
   Future<Uint8List> downloadBook(String md5, String format,
       {void Function(int received, int? total)? onProgress});
@@ -442,6 +449,20 @@ class SyncReport {
   int settingsSent = 0;
   int settingsReceived = 0;
   final List<String> errors = [];
+
+  /// How many of [errors] are the connection's doing ([isNetworkFailure]).
+  int networkErrors = 0;
+
+  /// Nothing went wrong but the connection: trying again later is all
+  /// there is to do.
+  bool get onlyNetworkFailed =>
+      errors.isNotEmpty && networkErrors == errors.length;
+
+  /// [what] did not get through because of [e]; the run goes on.
+  void failed(String what, Object e) {
+    errors.add('$what: $e');
+    if (isNetworkFailure(e)) networkErrors++;
+  }
 
   /// Books here whose file could not be opened (their file names): left
   /// out of the run, which goes on with the others. On Android a file in
@@ -754,7 +775,7 @@ class SyncEngine {
         report.removedHere++;
         onLocalChange?.call();
       } catch (e) {
-        report.errors.add('book ${book.fileName}: $e');
+        report.failed('book ${book.fileName}', e);
       }
     }
 
@@ -810,7 +831,7 @@ class SyncEngine {
         await local.setState('seen:${remoteBook.md5}', null);
         report.removedThere++;
       } catch (e) {
-        report.errors.add('book ${remoteBook.fileName}: $e');
+        report.failed('book ${remoteBook.fileName}', e);
       }
     }
   }
@@ -845,6 +866,10 @@ class SyncEngine {
           b,
     ];
 
+    // Files an earlier run began to send: what is there is not sent again.
+    final begun = uploads.isEmpty
+        ? const <String, String>{}
+        : await local.state('upTry:');
     var done = 0;
     await _pool(uploads, (entry) async {
       final MapEntry(key: md5, value: book) = entry;
@@ -858,7 +883,11 @@ class SyncEngine {
           return;
         }
         used += bytes.length;
-        await remote.uploadBook(md5, 'epub', bytes);
+        if (!begun.containsKey('upTry:$md5') ||
+            !await remote.hasBookFile(md5, 'epub')) {
+          await local.setState('upTry:$md5', '1');
+          await remote.uploadBook(md5, 'epub', bytes);
+        }
         final row = RemoteBook(
           md5: md5,
           bookId: book.id,
@@ -874,9 +903,10 @@ class SyncEngine {
         await remote.putBook(row);
         there[md5] = row;
         await local.setState('seen:$md5', '1');
+        await local.setState('upTry:$md5', null);
         report.uploaded++;
       } catch (e) {
-        report.errors.add('book ${book.fileName}: $e');
+        report.failed('book ${book.fileName}', e);
       } finally {
         done++;
       }
@@ -901,7 +931,7 @@ class SyncEngine {
         await _translations({remoteBook.md5: added}, run, quiet: true);
         onLocalChange?.call();
       } catch (e) {
-        report.errors.add('book ${remoteBook.fileName}: $e');
+        report.failed('book ${remoteBook.fileName}', e);
       } finally {
         done++;
       }
@@ -936,7 +966,7 @@ class SyncEngine {
           run.report.coversSent++;
         }
       } catch (e) {
-        run.report.errors.add('cover ${book.fileName}: $e');
+        run.report.failed('cover ${book.fileName}', e);
       }
     }
   }
@@ -949,7 +979,7 @@ class SyncEngine {
     try {
       names = await local.syncedSettings();
     } catch (e) {
-      report.errors.add('settings: $e');
+      report.failed('settings', e);
       return;
     }
     if (names.isEmpty) return;
@@ -1011,7 +1041,7 @@ class SyncEngine {
         }
       }
     } catch (e) {
-      report.errors.add('settings: $e');
+      report.failed('settings', e);
     }
   }
 
@@ -1098,7 +1128,7 @@ class SyncEngine {
         await take();
       }
     } catch (e) {
-      report.errors.add('position ${book.fileName}: $e');
+      report.failed('position ${book.fileName}', e);
     }
   }
 
@@ -1161,7 +1191,7 @@ class SyncEngine {
         await take();
       }
     } catch (e) {
-      report.errors.add('glossary $file: $e');
+      report.failed('glossary $file', e);
     }
   }
 
@@ -1251,7 +1281,7 @@ class SyncEngine {
           }
         }
       } catch (e) {
-        report.errors.add('translations ${w.book.fileName} ${w.lang}: $e');
+        report.failed('translations ${w.book.fileName} ${w.lang}', e);
       }
     }
     if (!quiet && work.isNotEmpty) {

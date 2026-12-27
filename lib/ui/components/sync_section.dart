@@ -245,8 +245,10 @@ class _SyncSectionState extends State<SyncSection> {
                 Text(syncUnreadableText(l10n, report)!,
                     key: const ValueKey('syncUnreadable'),
                     style: small.copyWith(color: theme.colorScheme.error)),
-              if (_sync.lastError != null)
-                Text(l10n.syncFailed(_sync.lastError!),
+              // (Not beside a run under way: it is about the one before.)
+              if (!_sync.running && _sync.lastError != null)
+                Text(_sync.failureText(l10n)!,
+                    key: const ValueKey('syncFailure'),
                     style: small.copyWith(color: theme.colorScheme.error)),
             ],
           ],

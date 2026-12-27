@@ -596,6 +596,8 @@
   "syncStageDownloading": "책 받는 중 {done}/{total}",
   "syncStageTranslations": "번역 {done}/{total}",
   "syncSummary": "책 ↑{up} ↓{down} · 위치 ↑{positionsUp} ↓{positionsDown} · 번역 ↑{translationsUp} ↓{translationsDown} · 용어집 ↑{glossariesUp} ↓{glossariesDown}",
+  "syncUnfinished": "{count}건은 끝내지 못함",
+  "syncNetworkLost": "네트워크 연결이 끊겨 동기화를 마치지 못했습니다. 다음 동기화 때 이어서 합니다.",
   "syncUpToDate": "모두 최신 상태입니다.",
   "syncDoneTitle": "동기화 완료",
   "translationSavedOnly": "지금까지 저장된 번역을 보여 줍니다. 나머지를 번역하려면 번역 엔진을 설정하세요.",

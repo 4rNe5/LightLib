@@ -2893,6 +2893,19 @@
       }
     }
   },
+  "syncUnfinished": "{count} not finished",
+  "@syncUnfinished": {
+    "description": "How many things a sync run could not finish, after its summary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNetworkLost": "The connection dropped before sync was done. It goes on from there next time.",
+  "@syncNetworkLost": {
+    "description": "A sync run that only the network connection stopped"
+  },
   "syncUpToDate": "Everything is up to date.",
   "@syncUpToDate": {
     "description": "A sync that found nothing to move"

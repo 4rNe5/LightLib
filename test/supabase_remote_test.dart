@@ -7,6 +7,7 @@
 
 // Dart imports:
 import 'dart:convert';
+import 'dart:io' show SocketException;
 import 'dart:typed_data';
 
 // Package imports:
@@ -17,11 +18,17 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Project imports:
+import 'package:openlib/services/sync/network_retry.dart';
 import 'package:openlib/services/sync/supabase_remote.dart';
+import 'package:openlib/services/sync/sync_engine.dart' show RemoteBook;
 
 class _Storage implements HttpClientAdapter {
   final List<RequestOptions> asked = [];
   final List<List<int>> sent = [];
+
+  /// Requests the connection loses before one gets through.
+  var lost = 0;
+  var status = 200;
   final file = Uint8List.fromList(List.generate(1000, (i) => i % 251));
 
   @override
@@ -35,6 +42,11 @@ class _Storage implements HttpClientAdapter {
         .where((e) => e.key.toLowerCase() == name)
         .map((e) => '${e.value}')
         .firstOrNull;
+    if (lost > 0) {
+      lost--;
+      throw const SocketException("Failed host lookup: 'files.test'");
+    }
+    if (status != 200) return ResponseBody.fromString('{}', status);
     final key = header('apikey');
     final bearer = header('authorization');
     // As the project does.
@@ -188,27 +200,95 @@ void main() {
     late List<http.Request> project;
     late List<Map<String, Object?>> listed;
     late SupabaseClient withStorage;
+    late int projectLost;
 
     setUp(() {
       project = [];
+      projectLost = 0;
       listed = [];
       withStorage = SupabaseClient('https://project.supabase.co', key,
           httpClient: MockClient((request) async {
             project.add(request);
+            if (projectLost > 0) {
+              projectLost--;
+              // As the client's own HTTP client says it (the owner's log).
+              throw http.ClientException(
+                  "SocketException: Failed host lookup: 'project.supabase.co' "
+                  '(OS Error: No address associated with hostname, errno = 7)',
+                  request.url);
+            }
             if (request.url.path.endsWith('/object/list/books')) {
               return http.Response(jsonEncode(listed), 200,
                   headers: {'content-type': 'application/json'});
             }
             return http.Response('[]', 200,
+                request: request,
                 headers: {'content-type': 'application/json'});
           }),
           authOptions: const AuthClientOptions(autoRefreshToken: false));
       remote = SupabaseRemote(withStorage,
           apiKey: key,
           filesUrl: files,
+          retry: NetworkRetry(waits: const [Duration.zero, Duration.zero]),
           dio: Dio()..httpClientAdapter = storage);
       client.dispose();
       client = withStorage;
+    });
+
+    const book = RemoteBook(
+        md5: 'abc', bookId: 'abc', fileName: '6.5.EPUB', title: '6.5');
+
+    test('a book\'s row the connection lost is put again', () async {
+      await signIn();
+      projectLost = 2;
+      await remote.putBook(book);
+      expect(project, hasLength(3));
+      expect({for (final r in project) r.method}, {'POST'});
+      expect({for (final r in project) r.body}, hasLength(1));
+    });
+
+    test('no connection at all: given up, and the next asked once', () async {
+      await signIn();
+      projectLost = 100;
+      await expectLater(
+          remote.putBook(book), throwsA(predicate(isNetworkFailure)));
+      expect(project, hasLength(3));
+      await expectLater(remote.putBook(book), throwsA(anything));
+      expect(project, hasLength(4));
+      // Back: patient again.
+      projectLost = 0;
+      await remote.putBook(book);
+      projectLost = 2;
+      await remote.putBook(book);
+      expect(project, hasLength(8));
+    });
+
+    test('a file the connection lost is sent again, whole', () async {
+      await signIn();
+      storage.lost = 1;
+      await remote.uploadBook('abc', 'epub', Uint8List.fromList([1, 2, 3]));
+      expect(storage.asked, hasLength(2));
+      expect(storage.sent.last, [1, 2, 3]);
+    });
+
+    test('a refusal is not asked again', () async {
+      await signIn();
+      storage.status = 400;
+      await expectLater(remote.uploadBook('abc', 'epub', Uint8List(3)),
+          throwsA(isA<DioException>()));
+      expect(storage.asked, hasLength(1));
+    });
+
+    test('whether a file is there: a 404 says no, a lost line is no answer',
+        () async {
+      await signIn();
+      expect(await remote.hasBookFile('abc', 'epub'), isTrue);
+      expect(storage.asked.single.method, 'HEAD');
+      storage.status = 404;
+      expect(await remote.hasBookFile('abc', 'epub'), isFalse);
+      storage.lost = 100;
+      await expectLater(remote.hasBookFile('abc', 'epub'),
+          throwsA(predicate(isNetworkFailure)));
     });
 
     test('a book removed: its file in R2, and what the project kept of it',

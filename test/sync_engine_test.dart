@@ -23,6 +23,9 @@ class _Remote implements SyncRemote {
   final covers = <String, Uint8List>{};
   final settingRows = <String, RemoteSetting>{};
   final calls = <String>[];
+
+  /// Rows this many times refused by the connection.
+  var rowsLost = 0;
   var clock = DateTime.utc(2026, 11, 9, 12);
 
   @override
@@ -31,6 +34,10 @@ class _Remote implements SyncRemote {
   @override
   Future<void> putBook(RemoteBook book) async {
     calls.add('putBook ${book.md5}');
+    if (rowsLost > 0) {
+      rowsLost--;
+      throw const SocketException('Failed host lookup: \'project\'');
+    }
     bookRows[book.md5] = book;
   }
 
@@ -50,6 +57,12 @@ class _Remote implements SyncRemote {
   Future<void> uploadBook(String md5, String format, Uint8List bytes) async {
     calls.add('upload $md5');
     files['$md5.$format'] = bytes;
+  }
+
+  @override
+  Future<bool> hasBookFile(String md5, String format) async {
+    calls.add('has $md5');
+    return files.containsKey('$md5.$format');
   }
 
   @override
@@ -474,6 +487,33 @@ void main() {
       expect(report.uploaded, 1);
       expect(local.held.containsKey(a), isTrue);
       expect(remote.bookRows[a]!.deleted, isFalse);
+    });
+
+    test('a file sent whose row was lost is not sent again', () async {
+      local.addLocal(a, 'a.epub', [7]);
+      remote.rowsLost = 1;
+
+      final first = await engine().run();
+      expect(first.uploaded, 0);
+      expect(first.errors.single, startsWith('book a.epub: SocketException'));
+      expect(first.onlyNetworkFailed, isTrue);
+      expect(remote.calls, ['upload $a', 'putBook $a']);
+
+      remote.calls.clear();
+      final second = await engine().run();
+      expect(second.uploaded, 1);
+      expect(second.errors, isEmpty);
+      expect(remote.calls, ['has $a', 'putBook $a']);
+      expect(remote.bookRows[a]!.hasFile, isTrue);
+      expect(local.kv.keys.where((k) => k.startsWith('upTry:')), isEmpty);
+    });
+
+    test('a file that did not arrive is sent again', () async {
+      local.addLocal(a, 'a.epub', [7]);
+      local.kv['upTry:$a'] = '1';
+      final report = await engine().run();
+      expect(report.uploaded, 1);
+      expect(remote.calls, ['has $a', 'upload $a', 'putBook $a']);
     });
 
     test('over the storage limit: kept here, reported', () async {

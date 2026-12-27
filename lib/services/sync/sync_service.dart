@@ -22,6 +22,7 @@ import 'package:openlib/services/local_book_import.dart' show md5FromBookId;
 import 'package:openlib/services/logger.dart';
 import 'package:openlib/services/sync/eink_package.dart' as eink;
 import 'package:openlib/services/sync/library_sync_local.dart';
+import 'package:openlib/services/sync/network_retry.dart';
 import 'package:openlib/services/sync/remote_library.dart';
 import 'package:openlib/services/sync/supabase_remote.dart';
 import 'package:openlib/services/sync/sync_engine.dart';
@@ -101,19 +102,30 @@ String syncProgressText(AppLocalizations l10n, SyncProgress progress) {
   return title == null || title.isEmpty ? step : '$step · $title';
 }
 
-String syncSummaryText(AppLocalizations l10n, SyncReport report) =>
-    report.changedAnything
-        ? l10n.syncSummary(
-            report.uploaded,
-            report.downloaded,
-            report.positionsSent,
-            report.positionsReceived,
-            report.translationsSent,
-            report.translationsReceived,
-            report.glossariesSent,
-            report.glossariesReceived,
-          )
-        : l10n.syncUpToDate;
+String syncSummaryText(AppLocalizations l10n, SyncReport report) => [
+      if (report.changedAnything)
+        l10n.syncSummary(
+          report.uploaded,
+          report.downloaded,
+          report.positionsSent,
+          report.positionsReceived,
+          report.translationsSent,
+          report.translationsReceived,
+          report.glossariesSent,
+          report.glossariesReceived,
+        )
+      else if (report.errors.isEmpty)
+        l10n.syncUpToDate,
+      // Never "up to date" over something that did not get through.
+      if (report.errors.isNotEmpty) l10n.syncUnfinished(report.errors.length),
+    ].join(' · ');
+
+/// Why a run did not end well: the connection in words, anything else as
+/// it was said.
+String syncFailureText(AppLocalizations l10n, SyncReport report) =>
+    report.onlyNetworkFailed
+        ? l10n.syncNetworkLost
+        : l10n.syncFailed(report.errors.first);
 
 /// The books a run could not open, named (the first few), or null.
 String? syncUnreadableText(AppLocalizations l10n, SyncReport report) {
@@ -144,8 +156,20 @@ class SyncService extends ChangeNotifier {
   DateTime? lastRun;
   SyncReport? lastReport;
   String? lastError;
+
+  /// [lastError] is the connection's doing: another run is all it takes.
+  bool lastFailedByNetwork = false;
   SyncProgress? _progress;
   Timer? _positionTimer;
+
+  /// Runs again on its own after the connection failed one.
+  Timer? _retryTimer;
+  int _retries = 0;
+  static const _retryAfter = [
+    Duration(minutes: 1),
+    Duration(minutes: 3),
+    Duration(minutes: 10),
+  ];
   StreamSubscription<AuthState>? _auth;
   final StreamController<SyncReport> _finished =
       StreamController<SyncReport>.broadcast();
@@ -163,6 +187,13 @@ class SyncService extends ChangeNotifier {
   SyncNotifier get notifier => _notifier ?? SyncNotifier.instance;
   set notifier(SyncNotifier value) => _notifier = value;
   SyncNotifier? _notifier;
+
+  /// What [lastError] says on screen, or null.
+  String? failureText(AppLocalizations l10n) => switch (lastError) {
+        null => null,
+        _ when lastFailedByNetwork => l10n.syncNetworkLost,
+        final error => l10n.syncFailed(error),
+      };
 
   bool get ready => _ready;
   bool get running => _running;
@@ -245,6 +276,7 @@ class SyncService extends ChangeNotifier {
         lastError = null;
       } catch (e) {
         lastError = '$e';
+        lastFailedByNetwork = false;
         _logger.warning('Not signed in', tag: 'Sync', error: e);
       }
       notifyListeners();
@@ -552,6 +584,7 @@ class SyncService extends ChangeNotifier {
       return null;
     }
     _running = true;
+    _retryTimer?.cancel();
     _progress = const SyncProgress(SyncStage.checking);
     notifyListeners();
     final l10n = await _l10n();
@@ -577,8 +610,13 @@ class SyncService extends ChangeNotifier {
       lastReport = report;
       lastRun = DateTime.now();
       lastError = report.errors.isEmpty ? null : report.errors.first;
-      _logger.info('Synced',
-          tag: 'Sync', metadata: {'report': '$report', 'quick': quick});
+      lastFailedByNetwork = report.onlyNetworkFailed;
+      _logger.info('Synced', tag: 'Sync', metadata: {
+        'report': '$report',
+        'quick': quick,
+        if (report.errors.isNotEmpty) 'errors': report.errors.take(5).toList(),
+      });
+      tryAgainLater(report.networkErrors > 0, quick: quick);
       if (report.changedHere || report.settingsReceived > 0) {
         onLocalChanges?.call();
       }
@@ -597,7 +635,7 @@ class SyncService extends ChangeNotifier {
           await notifier.finished(
             title: report.errors.isEmpty
                 ? l10n.syncDoneTitle
-                : l10n.syncFailed(report.errors.first),
+                : syncFailureText(l10n, report),
             text: syncSummaryText(l10n, report),
           );
         }
@@ -605,10 +643,12 @@ class SyncService extends ChangeNotifier {
       }
     } catch (e) {
       lastError = '$e';
+      lastFailedByNetwork = isNetworkFailure(e);
       _logger.warning('Sync failed', tag: 'Sync', error: e);
+      tryAgainLater(lastFailedByNetwork, quick: quick);
       if (!quick && (notified || manual)) {
         await notifier.finished(
-            title: l10n.syncNotifyTitle, text: l10n.syncFailed('$e'));
+            title: l10n.syncNotifyTitle, text: failureText(l10n)!);
       }
     } finally {
       _running = false;
@@ -622,6 +662,20 @@ class SyncService extends ChangeNotifier {
       unawaited(syncNow(quick: !full));
     }
     return report;
+  }
+
+  /// After a run the connection failed: once more in a minute, then
+  /// later, then left to the next start, return or tap.
+  @visibleForTesting
+  void tryAgainLater(bool failed, {required bool quick}) {
+    if (!failed) {
+      _retries = 0;
+      return;
+    }
+    if (!_auto || _retries >= _retryAfter.length) return;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(
+        _retryAfter[_retries++], () => unawaited(syncNow(quick: quick)));
   }
 
   /// A book being opened: its position, translations and glossary from
@@ -649,6 +703,7 @@ class SyncService extends ChangeNotifier {
 
   /// Back in the app.
   void resumed() {
+    _retries = 0;
     if (_auto) unawaited(syncNow());
   }
 
@@ -721,6 +776,7 @@ class SyncService extends ChangeNotifier {
   void dispose() {
     _auth?.cancel();
     _positionTimer?.cancel();
+    _retryTimer?.cancel();
     _finished.close();
     arrived.dispose();
     super.dispose();

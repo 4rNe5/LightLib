@@ -1,5 +1,8 @@
 // What sync's progress bar and notifications say.
 
+// Dart imports:
+import 'dart:io';
+
 // Flutter imports:
 import 'package:flutter/widgets.dart';
 
@@ -38,6 +41,20 @@ void main() {
     expect(syncSummaryText(ko, report),
         '책 ↑18 ↓0 · 위치 ↑0 ↓0 · 번역 ↑19362 ↓0 · 용어집 ↑4 ↓0');
     expect(syncSummaryText(ko, SyncReport()), '모두 최신 상태입니다.');
+  });
+
+  test('a run that left something undone is not "up to date"', () {
+    final report = SyncReport()
+      ..failed('book 6.5.EPUB', const SocketException('Failed host lookup'));
+    expect(syncSummaryText(ko, report), '1건은 끝내지 못함');
+    expect(syncFailureText(ko, report), startsWith('네트워크 연결이 끊겨'));
+    report.positionsSent = 2;
+    expect(syncSummaryText(ko, report), endsWith('용어집 ↑0 ↓0 · 1건은 끝내지 못함'));
+    // Something else failed too: that is what is said.
+    final other = SyncReport()
+      ..failed('settings', StateError('refused'))
+      ..failed('book 1.EPUB', const SocketException('Failed host lookup'));
+    expect(syncFailureText(ko, other), contains('settings: Bad state: refused'));
   });
 
   test('books that could not be opened: how many, and the first few', () {

@@ -2092,6 +2092,15 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String syncUnfinished(int count) {
+    return '$count non terminés';
+  }
+
+  @override
+  String get syncNetworkLost =>
+      'La connexion a été coupée avant la fin de la synchronisation. Elle reprendra là la prochaine fois.';
+
+  @override
   String get syncUpToDate => 'Tout est à jour.';
 
   @override

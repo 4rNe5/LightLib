@@ -18,12 +18,17 @@ import 'package:dio/dio.dart' hide Headers;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Project imports:
+import 'package:openlib/services/sync/network_retry.dart';
 import 'package:openlib/services/sync/sync_engine.dart';
 
 class SupabaseRemote implements SyncRemote {
   SupabaseRemote(this._client,
-      {required this.apiKey, required this.filesUrl, Dio? dio})
-      : _dio = dio ?? Dio();
+      {required this.apiKey,
+      required this.filesUrl,
+      Dio? dio,
+      NetworkRetry? retry})
+      : _dio = dio ?? Dio(),
+        _retry = retry ?? NetworkRetry();
 
   final SupabaseClient _client;
 
@@ -34,6 +39,11 @@ class SupabaseRemote implements SyncRemote {
   /// at the end.
   final String filesUrl;
   final Dio _dio;
+
+  /// For what the client does not try again itself: everything written
+  /// (each of these may arrive twice - rows by their key, the newer or
+  /// the union kept) and the books' files.
+  final NetworkRetry _retry;
   static const bucket = 'books';
 
   /// What says who asks, for the requests made here and not by the
@@ -91,7 +101,7 @@ class SupabaseRemote implements SyncRemote {
 
   @override
   Future<void> putBook(RemoteBook book) async {
-    await _client.from('books').upsert({
+    final row = {
       'md5': book.md5,
       'book_id': book.bookId,
       'file_name': book.fileName,
@@ -105,45 +115,61 @@ class SupabaseRemote implements SyncRemote {
       if (book.description != null) 'description': book.description,
       'deleted_at': null,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }, onConflict: 'user_id,md5');
+    };
+    await _retry(
+        () => _client.from('books').upsert(row, onConflict: 'user_id,md5'));
   }
 
   @override
   Future<void> markDeleted(String md5) async {
     final now = DateTime.now().toUtc().toIso8601String();
-    await _client
-        .from('books')
-        .update({'deleted_at': now, 'has_file': false, 'updated_at': now}).eq(
-            'md5', md5);
+    await _retry(() => _client.from('books').update({
+          'deleted_at': now,
+          'has_file': false,
+          'updated_at': now
+        }).eq('md5', md5));
   }
 
   @override
   Future<void> uploadBook(String md5, String format, Uint8List bytes) async {
-    await _dio.put<void>(
-      _file(md5, format),
-      data: bytes,
-      options: Options(headers: {
-        ...await _signed(const {}),
-        'Content-Type': 'application/epub+zip',
-        // A browser sets the length itself and refuses to be told it.
-        if (!kIsWeb) 'content-length': bytes.length,
-      }),
-    );
+    await _retry(() async => _dio.put<void>(
+          _file(md5, format),
+          data: bytes,
+          options: Options(headers: {
+            ...await _signed(const {}),
+            'Content-Type': 'application/epub+zip',
+            // A browser sets the length itself and refuses to be told it.
+            if (!kIsWeb) 'content-length': bytes.length,
+          }),
+        ));
   }
+
+  @override
+  Future<bool> hasBookFile(String md5, String format) => _retry(() async {
+        try {
+          await _dio.head<void>(_file(md5, format),
+              options: Options(headers: await _signed(const {})));
+          return true;
+        } on DioException catch (e) {
+          // Not there, or not to be told: the file is sent.
+          if (e.type == DioExceptionType.badResponse) return false;
+          rethrow;
+        }
+      });
 
   @override
   Future<Uint8List> downloadBook(String md5, String format,
       {void Function(int received, int? total)? onProgress}) async {
-    final response = await _dio.get<List<int>>(
-      _file(md5, format),
-      options: Options(
-          responseType: ResponseType.bytes,
-          headers: await _signed(const {})),
-      onReceiveProgress: onProgress == null
-          ? null
-          : (received, total) =>
-              onProgress(received, total > 0 ? total : null),
-    );
+    final response = await _retry(() async => _dio.get<List<int>>(
+          _file(md5, format),
+          options: Options(
+              responseType: ResponseType.bytes,
+              headers: await _signed(const {})),
+          onReceiveProgress: onProgress == null
+              ? null
+              : (received, total) =>
+                  onProgress(received, total > 0 ? total : null),
+        ));
     final data = _bytes(response.data);
     if (data.isEmpty) throw StateError('empty file: $md5');
     return data;
@@ -204,26 +230,27 @@ class SupabaseRemote implements SyncRemote {
   Future<void> removeBookFile(String md5, String format) async {
     try {
       // (The Worker deletes the project's copy too, if one is left.)
-      await _dio.delete<void>(_file(md5, format),
-          options: Options(headers: await _signed(const {})));
+      await _retry(() async => _dio.delete<void>(_file(md5, format),
+          options: Options(headers: await _signed(const {}))));
     } on DioException catch (e) {
       if (e.response?.statusCode != 404) rethrow;
     }
-    await _client.storage
+    await _retry(() => _client.storage
         .from(bucket)
-        .remove([_object(md5, format), _cover(md5)]);
+        .remove([_object(md5, format), _cover(md5)]));
   }
 
   @override
   Future<void> uploadCover(String md5, Uint8List jpeg) async {
-    await _client.storage.from(bucket).uploadBinary(
+    await _retry(() => _client.storage.from(bucket).uploadBinary(
           _cover(md5),
           jpeg,
           fileOptions:
               const FileOptions(upsert: true, contentType: 'image/jpeg'),
-        );
-    await _client.from('books').update(
-        {'cover_at': DateTime.now().toUtc().toIso8601String()}).eq('md5', md5);
+        ));
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _retry(() =>
+        _client.from('books').update({'cover_at': now}).eq('md5', md5));
   }
 
   @override
@@ -256,15 +283,15 @@ class SupabaseRemote implements SyncRemote {
   Future<void> putProgress(RemoteProgress progress,
       {required String device}) async {
     final fraction = progress.fraction;
-    await _client
-        .rpc(fraction == null ? 'put_progress' : 'put_reading', params: {
-      'p_md5': progress.md5,
-      'p_position': progress.position,
-      'p_completed': progress.completed,
-      if (fraction != null) 'p_fraction': fraction,
-      'p_device': device,
-      'p_updated_at': progress.updatedAt.toUtc().toIso8601String(),
-    });
+    await _retry(() => _client
+            .rpc(fraction == null ? 'put_progress' : 'put_reading', params: {
+          'p_md5': progress.md5,
+          'p_position': progress.position,
+          'p_completed': progress.completed,
+          if (fraction != null) 'p_fraction': fraction,
+          'p_device': device,
+          'p_updated_at': progress.updatedAt.toUtc().toIso8601String(),
+        }));
   }
 
   @override
@@ -304,12 +331,12 @@ class SupabaseRemote implements SyncRemote {
   @override
   Future<RemoteTranslations> mergeTranslations(
       String md5, String lang, String style, Map<String, String> delta) async {
-    final rows = await _client.rpc('merge_translations', params: {
-      'p_md5': md5,
-      'p_lang': lang,
-      'p_style': style,
-      'p_delta': delta,
-    });
+    final rows = await _retry(() => _client.rpc('merge_translations', params: {
+          'p_md5': md5,
+          'p_lang': lang,
+          'p_style': style,
+          'p_delta': delta,
+        }));
     final row = (rows as List).first as Map;
     return RemoteTranslations(
       md5: md5,
@@ -341,12 +368,12 @@ class SupabaseRemote implements SyncRemote {
   @override
   Future<void> putGlossary(String md5, String data, DateTime at,
       {required String device}) async {
-    await _client.rpc('put_glossary', params: {
-      'p_md5': md5,
-      'p_data': data,
-      'p_device': device,
-      'p_updated_at': at.toUtc().toIso8601String(),
-    });
+    await _retry(() => _client.rpc('put_glossary', params: {
+          'p_md5': md5,
+          'p_data': data,
+          'p_device': device,
+          'p_updated_at': at.toUtc().toIso8601String(),
+        }));
   }
 
   @override
@@ -363,12 +390,12 @@ class SupabaseRemote implements SyncRemote {
   @override
   Future<void> putSetting(String name, String value, DateTime at,
       {required String device}) async {
-    await _client.rpc('put_setting', params: {
-      'p_name': name,
-      'p_value': value,
-      'p_device': device,
-      'p_updated_at': at.toUtc().toIso8601String(),
-    });
+    await _retry(() => _client.rpc('put_setting', params: {
+          'p_name': name,
+          'p_value': value,
+          'p_device': device,
+          'p_updated_at': at.toUtc().toIso8601String(),
+        }));
   }
 
   @override

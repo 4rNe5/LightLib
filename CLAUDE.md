@@ -468,6 +468,17 @@ debug key (only CI signs releases).
   app's folder: the keys and the Z-Library session are left out by name
   (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`). A new file
   that holds a secret is added to both.
+- A book's file went up and the book never showed on the account: the
+  project's client (postgrest) tries a read again when the connection
+  fails, never a write, and a full run's one write after the file - the
+  book's row - failed on "Failed host lookup" (LTE with a VPN; while a
+  file went up, new connections to every host failed after 12 s). So the
+  whole file was sent again at each run. What `SupabaseRemote` writes
+  goes through `NetworkRetry` (`network_retry.dart`; each may arrive
+  twice), a file begun is marked (`upTry:<md5>`) and looked for (HEAD)
+  before it is sent again, a run the connection stopped is made again in
+  1, 3 and 10 minutes, and its errors are in the log. A run with errors
+  never says "up to date".
 - `map[k] ??= work().whenComplete(() => map.remove(k))` never ends:
   `remove` returns that very future and `whenComplete` waits for it. Use
   a block body.

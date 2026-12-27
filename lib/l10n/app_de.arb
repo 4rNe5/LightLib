@@ -602,6 +602,8 @@
   "syncStageDownloading": "Bücher werden geladen {done}/{total}",
   "syncStageTranslations": "Übersetzungen {done}/{total}",
   "syncSummary": "Bücher ↑{up} ↓{down} · Positionen ↑{positionsUp} ↓{positionsDown} · Übersetzungen ↑{translationsUp} ↓{translationsDown} · Glossare ↑{glossariesUp} ↓{glossariesDown}",
+  "syncUnfinished": "{count} nicht abgeschlossen",
+  "syncNetworkLost": "Die Verbindung brach ab, bevor die Synchronisierung fertig war. Beim nächsten Mal geht es dort weiter.",
   "syncUpToDate": "Alles ist aktuell.",
   "syncDoneTitle": "Synchronisierung abgeschlossen",
   "translationSavedOnly": "Die bisher gespeicherten Übersetzungen werden gezeigt. Um den Rest zu übersetzen, richte eine Übersetzungs-Engine ein.",

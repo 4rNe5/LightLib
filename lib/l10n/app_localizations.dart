@@ -3690,6 +3690,18 @@ abstract class AppLocalizations {
       int glossariesUp,
       int glossariesDown);
 
+  /// How many things a sync run could not finish, after its summary
+  ///
+  /// In en, this message translates to:
+  /// **'{count} not finished'**
+  String syncUnfinished(int count);
+
+  /// A sync run that only the network connection stopped
+  ///
+  /// In en, this message translates to:
+  /// **'The connection dropped before sync was done. It goes on from there next time.'**
+  String get syncNetworkLost;
+
   /// A sync that found nothing to move
   ///
   /// In en, this message translates to:

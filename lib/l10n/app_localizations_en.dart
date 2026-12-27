@@ -2063,6 +2063,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String syncUnfinished(int count) {
+    return '$count not finished';
+  }
+
+  @override
+  String get syncNetworkLost =>
+      'The connection dropped before sync was done. It goes on from there next time.';
+
+  @override
   String get syncUpToDate => 'Everything is up to date.';
 
   @override

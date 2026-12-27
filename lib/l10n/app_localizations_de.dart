@@ -2085,6 +2085,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String syncUnfinished(int count) {
+    return '$count nicht abgeschlossen';
+  }
+
+  @override
+  String get syncNetworkLost =>
+      'Die Verbindung brach ab, bevor die Synchronisierung fertig war. Beim nächsten Mal geht es dort weiter.';
+
+  @override
   String get syncUpToDate => 'Alles ist aktuell.';
 
   @override

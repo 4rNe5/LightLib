@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 
 // Package imports:
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
 // Project imports:
 import 'package:openlib/l10n/app_localizations.dart';
+import 'package:openlib/services/sync/sync_engine.dart';
 import 'package:openlib/services/sync/sync_service.dart';
 import 'package:openlib/ui/components/sync_section.dart';
 
@@ -52,7 +54,74 @@ Future<void> _pump(WidgetTester tester, SyncService service) async {
   ));
 }
 
+/// A service whose every run the connection stops.
+class _Trying extends SyncService {
+  _Trying() : super.forTest();
+  final runs = <bool>[];
+
+  @override
+  Future<SyncReport?> syncNow(
+      {bool quick = false,
+      bool manual = false,
+      HeldDeletes held = HeldDeletes.hold}) async {
+    runs.add(quick);
+    tryAgainLater(true, quick: quick);
+    return null;
+  }
+}
+
+/// A service whose last run the connection stopped.
+class _CutOff extends _Signed {
+  bool busy = false;
+
+  @override
+  bool get running => busy;
+}
+
 void main() {
+  testWidgets('a run the connection stopped is made again, three times',
+      (tester) async {
+    final service = _Trying()..tryAgainLater(true, quick: false);
+    await tester.pump(const Duration(seconds: 59));
+    expect(service.runs, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(service.runs, [false]);
+    await tester.pump(const Duration(minutes: 3));
+    expect(service.runs, hasLength(2));
+    await tester.pump(const Duration(minutes: 10));
+    expect(service.runs, hasLength(3));
+    await tester.pump(const Duration(hours: 5));
+    expect(service.runs, hasLength(3));
+
+    // One that went well: the next failure starts from a minute again.
+    service
+      ..tryAgainLater(false, quick: false)
+      ..tryAgainLater(true, quick: true);
+    await tester.pump(const Duration(minutes: 1));
+    expect(service.runs.last, isTrue);
+    service.dispose();
+  });
+
+  testWidgets('a run the connection stopped: said in words, not over a new one',
+      (tester) async {
+    final service = _CutOff()
+      ..lastRun = DateTime(2026, 12, 27, 18, 4)
+      ..lastReport = (SyncReport()
+        ..failed('book 6.5.EPUB',
+            http.ClientException('Failed host lookup: project')))
+      ..lastError = 'book 6.5.EPUB: ClientException: Failed host lookup'
+      ..lastFailedByNetwork = true;
+    await _pump(tester, service);
+    expect(find.text('Last sync 12/27 18:04: 1 not finished'), findsOneWidget);
+    expect(find.textContaining('The connection dropped'), findsOneWidget);
+    expect(find.textContaining('ClientException'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    service.busy = true;
+    await _pump(tester, service);
+    expect(find.byKey(const ValueKey('syncFailure')), findsNothing);
+  });
+
   testWidgets('the code is shown, large, with what to do with it',
       (tester) async {
     final service = _Signed();
