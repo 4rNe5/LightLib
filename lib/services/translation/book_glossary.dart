@@ -228,7 +228,14 @@ class BookGlossary {
   /// agree (羽切臣虎 하기리 오미토라 beside 羽切 하기리, 하기리 나츠미 with
   /// its space, エルルカ・フレエラ in two words, ときわこたろう the
   /// person it reads).
-  static const currentVersion = 10;
+  /// Version 11: a full name the reader wrote has its parts follow it
+  /// (樋端温海 히바타 하루미, and 温海 was still 아츠미; 鴇嶋喰良 토키시마
+  /// 쿠라라 and 喰良 쿠라), and a name with a part in kanji (愛乃・リュティ)
+  /// is cut by its parts' entries - it threw, and every glossary after it
+  /// in the library stayed as it was. Terms and the reader's deletions
+  /// come from the other volumes of a series too, and saved translations
+  /// address people as the book does (さん 씨, くん 군).
+  static const currentVersion = 11;
 
   /// The version this glossary was made as.
   final int version;
@@ -1514,15 +1521,26 @@ BookGlossary inheritSeries(
   final entries = {for (final e in glossary.entries) e.source: e};
   final before = earlier.toList(), after = later.toList();
   var changed = false;
-  // Names this book has and no entry here holds.
+  // Words this book has and no entry here holds - names and terms alike
+  // (塩対応 was 소금 대응 in the volumes that listed it and 염대응 in one
+  // that did not), the reader's as the reader's; and what the reader
+  // took out of another volume goes here too.
   final added = <String>{};
   for (final other in [...before, ...after]) {
     for (final e in other.entries) {
-      if (e.target.isEmpty || !e.isName || !text.contains(e.source)) continue;
+      if (!text.contains(e.source)) continue;
+      if (e.target.isEmpty) {
+        final mine = entries[e.source];
+        if (e.edited && mine != null && !mine.edited) {
+          entries[e.source] = mine.copyWith(target: '', edited: true);
+          changed = true;
+        }
+        continue;
+      }
       // (A volume not gone through again yet may still list ちゃん.)
       if (!e.edited && _neverAName(e.source)) continue;
       if (entries.containsKey(e.source)) continue;
-      entries[e.source] = e.copyWith(edited: false);
+      entries[e.source] = e;
       added.add(e.source);
       changed = true;
     }
@@ -2300,7 +2318,8 @@ void _namesAgree(Map<String, GlossaryEntry> entries) {
     var words = e.target.trim().split(RegExp(r'\s+'));
     if (words.length != parts.length) {
       final cut = parts.length == 2 && words.length == 1
-          ? _cutBySound(words.first, parts)
+          ? _cutByEntry(words.first, own) ??
+              _cutBySound(words.first, parts)
           : null;
       if (cut != null) {
         words = cut;
@@ -2314,6 +2333,18 @@ void _namesAgree(Map<String, GlossaryEntry> entries) {
       for (var i = 0; i < parts.length; i++) own[i] ?? words[i],
     ].join(' ');
     if (target != e.target) entries[source] = e.copyWith(target: target);
+  }
+  // A full name the reader wrote: its parts as its words; a name the
+  // reader wrote: the full names it is part of.
+  for (final e in entries.values.toList()) {
+    if (!e.edited) continue;
+    for (final part in [
+      ...partsOfEdited(entries.values.toList(), e),
+      ...wholesOfEdited(entries.values.toList(), e),
+    ]) {
+      final now = entries[part.source];
+      if (now != null && !now.edited) entries[part.source] = part;
+    }
   }
   final byReading = <String, GlossaryEntry>{};
   for (final e in entries.values) {
@@ -2340,6 +2371,142 @@ void _namesAgree(Map<String, GlossaryEntry> entries) {
   }
 }
 
+/// The entries of [entries] that are parts of the person the reader
+/// just wrote as [edited], written as its two words: the family name and
+/// the given name (樋端温海 = 히바타 하루미 → 樋端 = 히바타, 温海 = 하루미),
+/// marked as the reader's too. The parts are its [GlossaryEntry.family]
+/// and the rest, or a listed person its source ends with and what is
+/// before that. Entries the reader set themselves are left alone.
+List<GlossaryEntry> partsOfEdited(
+    List<GlossaryEntry> entries, GlossaryEntry edited) {
+  const person = GlossaryKind.person;
+  final words = edited.target.trim().split(RegExp(r'\s+'));
+  if (edited.kind != person || words.length != 2) return const [];
+  final bySource = {
+    for (final e in entries)
+      if (e.source != edited.source) e.source: e,
+  };
+  final source = edited.source;
+  String? cut;
+  final family = edited.family;
+  final dotted = source.split('・');
+  if (dotted.length == 2) {
+    // (Its words are its parts: ラン is not the end of バオラン.)
+    final parts = [dotted[0], dotted[1]];
+    final out = <GlossaryEntry>[];
+    for (var i = 0; i < 2; i++) {
+      final e = bySource[parts[i]];
+      if (e == null ||
+          e.edited ||
+          e.kind != person ||
+          e.target.isEmpty ||
+          e.target == words[i]) {
+        continue;
+      }
+      out.add(e.copyWith(target: words[i], edited: true));
+    }
+    return out;
+  }
+  if (source.contains('・')) return const [];
+  if (family != null &&
+      family.isNotEmpty &&
+      source.length > family.length &&
+      source.startsWith(family)) {
+    cut = family;
+  } else {
+    for (var k = 1; k < source.length; k++) {
+      final rest = bySource[source.substring(k)];
+      if (rest != null && rest.kind == person && rest.target.isNotEmpty) {
+        cut = source.substring(0, k);
+        break;
+      }
+    }
+  }
+  if (cut == null) return const [];
+  final out = <GlossaryEntry>[];
+  for (final (part, word) in [
+    (cut, words[0]),
+    (source.substring(cut.length), words[1]),
+  ]) {
+    final e = bySource[part];
+    if (e == null ||
+        e.edited ||
+        e.kind != person ||
+        e.target.isEmpty ||
+        e.target == word) {
+      continue;
+    }
+    out.add(e.copyWith(target: word, edited: true));
+  }
+  return out;
+}
+
+/// The other way: the full names of [entries] that hold [edited], a name
+/// the reader just wrote, as their family or their given name - each
+/// written with the reader's word in its place (温海 = 하루미 → 樋端温海
+/// 히바타 하루미). Only full names in two words whose cut is known (their
+/// [GlossaryEntry.family], or the other part listed); the reader's own
+/// stay as they are.
+List<GlossaryEntry> wholesOfEdited(
+    List<GlossaryEntry> entries, GlossaryEntry edited) {
+  const person = GlossaryKind.person;
+  final word = edited.target.trim();
+  if (edited.kind != person || word.isEmpty || word.contains(' ')) {
+    return const [];
+  }
+  final bySource = {for (final e in entries) e.source: e};
+  final out = <GlossaryEntry>[];
+  for (final e in entries) {
+    if (e.edited ||
+        e.kind != person ||
+        e.source == edited.source ||
+        e.source.contains('・')) {
+      continue;
+    }
+    final words = e.target.trim().split(RegExp(r'\s+'));
+    if (words.length != 2) continue;
+    final family = e.family;
+    String? cut;
+    if (family != null && family.isNotEmpty && e.source.startsWith(family)) {
+      cut = family;
+    } else if (e.source.startsWith(edited.source) &&
+        bySource[e.source.substring(edited.source.length)]?.kind == person) {
+      cut = edited.source;
+    } else if (e.source.endsWith(edited.source) &&
+        bySource[e.source.substring(
+                0, e.source.length - edited.source.length)]
+            ?.kind ==
+            person) {
+      cut = e.source.substring(0, e.source.length - edited.source.length);
+    }
+    if (cut == null || cut.isEmpty || cut.length >= e.source.length) continue;
+    final next = cut == edited.source
+        ? '$word ${words[1]}'
+        : e.source.substring(cut.length) == edited.source
+            ? '${words[0]} $word'
+            : null;
+    if (next == null || next == e.target) continue;
+    out.add(e.copyWith(target: next));
+  }
+  return out;
+}
+
+/// [bare], one word for a name of two parts, cut where one part's own
+/// entry ([own], null where none) starts or ends it (애노류티 beside
+/// 愛乃 = 애노); null where neither does.
+List<String>? _cutByEntry(String bare, List<String?> own) {
+  final a = own[0], b = own[1];
+  if (a != null && a.isNotEmpty && a.length < bare.length &&
+      bare.startsWith(a)) {
+    return [a, bare.substring(a.length)];
+  }
+  if (b != null && b.isNotEmpty && b.length < bare.length &&
+      bare.endsWith(b)) {
+    return [bare.substring(0, bare.length - b.length), b];
+  }
+  return null;
+}
+
 /// [bare], one word for a name of two [parts] (ダグ・ウィローズ =
 /// 다그윌로즈), cut where the second part's sound starts; null where no
 /// cut sounds right.
@@ -2350,6 +2517,8 @@ List<String>? _cutBySound(String bare, List<String> parts) {
   final a = letters(parts[0]), b = letters(parts[1]);
   if (a == 0 || b == 0) return null;
   final head = kanaToHangul(parts[0]), tail = kanaToHangul(parts[1]);
+  // A part in kanji (愛乃・リュティ) has no sound to go by.
+  if (head.isEmpty || tail.isEmpty) return null;
   int shared(String x, String y) {
     final left = y.split('');
     var n = 0;

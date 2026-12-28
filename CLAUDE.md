@@ -339,6 +339,33 @@ debug key (only CI signs releases).
   `alt` of marks only) and the line is read with the glyph in it; what
   an illustration is called (`alt="絵"`) is not a glyph. Such pictures
   are black on nothing: inverted in dark themes (`styles.js`).
+- Every glossary of the library after one book stayed old: a name
+  with a ・ and a part in kanji (愛乃・リュティ) made `_cutBySound` index
+  an empty string, and `upgradeGlossaries` had one try for the whole
+  library - the same book stopped it at every start (120 of 159 on the
+  owner's account stayed at version 9 while 10 was out). Each book has
+  its own try now, and the log names the book. Read the account's
+  versions (`(data::jsonb)->>'version'`) before blaming a rule.
+- An edited full name left its parts as they were (樋端温海 set to
+  히바타 하루미, 温海 still 아츠미 in 24 paragraphs; 鴇嶋喰良 쿠라라 beside
+  喰良 쿠라): the parts follow the reader's full name now
+  (`partsOfEdited`, at the edit and at upgrade, version 11). The account
+  keeps no history of edits - only `edited` - so what a value was before
+  is in the device's log alone.
+- "Series glossary" shared names only: `inheritSeries` took over
+  entries of `isName` from the other volumes, and an edit reached only
+  volumes that already listed the word (`withSeriesEdit`). 塩対応 was 소금
+  대응 in the two volumes that listed it and 염대응 in one that did not.
+  Every word now goes to a volume whose text has it, the reader's edits
+  and deletions as the reader's (the owner chose this over one file per
+  series, 2026-12-28).
+- Forms of address were the engine's judgement per paragraph ("nothing
+  when boys talk of a girl", "양 from someone older"): one 佐藤さん was
+  사토 1,592 / 사토 씨 247 / 사토 양 times in a series. The owner's word:
+  さん is 씨 and くん is 군, every time (prompt), and `enforceGlossary`
+  writes it where the paragraph's source addresses a listed person one
+  way only (`addressInTranslation`) - so saved translations are set
+  right at the next upgrade without an engine.
 - A glossary's rules changed: `BookGlossary.version`. An older one is set
   right from the book without a model (`upgradeGlossary`), and the saved
   translations after it (`translation_repair.dart`).

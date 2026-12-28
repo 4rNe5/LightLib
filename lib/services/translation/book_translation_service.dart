@@ -437,9 +437,21 @@ class BookTranslationService extends ChangeNotifier
                 : File(path).exists())
             .catchError((_) => false);
         if (!here) continue;
-        final now =
-            await GlossaryService.instance.upgrade(bookFile: file, bookPath: path);
-        if (now.version >= BookGlossary.currentVersion) done++;
+        // One book failing leaves the others to be set right: a throw
+        // here once stopped the library at the same book every start.
+        try {
+          final now = await GlossaryService.instance
+              .upgrade(bookFile: file, bookPath: path);
+          if (now.version >= BookGlossary.currentVersion) done++;
+        } catch (e, stack) {
+          _logger.warning('Glossary not set right',
+              tag: 'Glossary',
+              error: e,
+              metadata: {
+                'book': file,
+                'at': stack.toString().split('\n').take(4).join(' | '),
+              });
+        }
       }
     } catch (e) {
       _logger.warning('Glossaries not set right', tag: 'Glossary', error: e);

@@ -321,6 +321,10 @@ class GlossaryService extends ChangeNotifier {
     return glossary;
   }
 
+  /// The text of the book at [bookPath] ('' when it cannot be read).
+  Future<String> bookText(String bookPath) async =>
+      (await _survey(bookPath)).text;
+
   Future<BookSurvey> _survey(String bookPath) => AppFiles.instance
       .readBytes(bookPath)
       .then((bytes) => runHeavy(() => epubSurvey(bytes!)))
@@ -427,20 +431,32 @@ class GlossaryService extends ChangeNotifier {
   /// [entry] changed by the reader (replacing the one with its source).
   Future<void> updateEntry(String bookFile, GlossaryEntry entry) async {
     final glossary = await load(bookFile);
-    final before =
-        glossary.entries.where((e) => e.source == entry.source).firstOrNull;
     final edited = entry.copyWith(edited: true);
+    // A full name set right sets its parts right too (樋端温海 made
+    // 히바타 하루미 left 温海 = 아츠미, and 24 paragraphs with it).
+    final parts = [
+      ...partsOfEdited(glossary.entries, edited),
+      ...wholesOfEdited(glossary.entries, edited),
+    ];
+    final changed = {edited.source, for (final e in parts) e.source};
     final entries = [
       for (final e in glossary.entries)
-        if (e.source != entry.source) e,
+        if (!changed.contains(e.source)) e,
       edited,
+      ...parts,
     ];
     await save(bookFile, glossary.copyWith(entries: entries));
     // (Not waited for: the other volumes' translations are gone through
     // too, and the reader's edit is done.)
     final passOn = onEdited;
     if (passOn != null) {
-      unawaited(passOn(bookFile, edited, before).catchError((Object e) {
+      final was = {for (final e in glossary.entries) e.source: e};
+      unawaited(() async {
+        for (final e in [edited, ...parts]) {
+          await passOn(bookFile, e, was[e.source]);
+        }
+      }()
+          .catchError((Object e) {
         _logger.warning('Glossary edit not passed on',
             tag: 'Glossary', error: e);
       }));

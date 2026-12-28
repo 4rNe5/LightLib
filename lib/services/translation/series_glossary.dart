@@ -194,10 +194,18 @@ Future<int> shareWithinSeries(List<String> files,
 /// series ([entry]): the same word is written the same way. Null when
 /// nothing changes - the glossary does not have the word (a volume that
 /// has no such name is not given one), or has it so already.
-BookGlossary? withSeriesEdit(BookGlossary glossary, GlossaryEntry entry) {
+BookGlossary? withSeriesEdit(BookGlossary glossary, GlossaryEntry entry,
+    {String? text}) {
   final mine =
       glossary.entries.where((e) => e.source == entry.source).firstOrNull;
-  if (mine == null) return null;
+  if (mine == null) {
+    // A volume with the word and no entry for it takes the reader's
+    // (コスプレ喫茶 set right in one volume, and the next had it as the
+    // engine pleased).
+    if (text == null || !text.contains(entry.source)) return null;
+    return glossary.copyWith(
+        entries: [...glossary.entries, entry.copyWith(edited: true)]);
+  }
   if (mine.target == entry.target &&
       mine.gender == entry.gender &&
       mine.edited) {
@@ -221,7 +229,12 @@ Future<List<String>> passOnToSeries(String bookFile, GlossaryEntry entry,
   final changed = <String>[];
   for (final file in await seriesFiles(bookFile)) {
     final glossary = await GlossaryService.instance.load(file);
-    final next = withSeriesEdit(glossary, entry);
+    final has = glossary.entries.any((e) => e.source == entry.source);
+    final text = has || !glossary.complete
+        ? null
+        : await GlossaryService.instance
+            .bookText(await (pathOf ?? getFilePath)(file));
+    final next = withSeriesEdit(glossary, entry, text: text);
     if (next == null) continue;
     await GlossaryService.instance.save(file, next);
     changed.add(file);

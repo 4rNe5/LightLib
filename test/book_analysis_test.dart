@@ -491,7 +491,8 @@ void main() {
       GlossaryEntry(source: '小野井', target: '오노이', reading: 'おのい'),
       // Not in this book.
       GlossaryEntry(source: '高森', target: '타카모리', reading: 'たかもり'),
-      // A term is each book's own.
+      // A term goes too (the owner's word, 2026-12-28: 塩対応 was 염대응
+      // in the one volume that did not list it).
       GlossaryEntry(source: '聖剣', target: '성검', kind: GlossaryKind.term),
     ]);
     final now = inheritSeries(
@@ -502,6 +503,7 @@ void main() {
       '結奈': '유나',
       '凜': '링',
       '小野井': '오노이',
+      '聖剣': '성검',
     });
     // Nothing to take: the same glossary.
     expect(identical(inheritSeries(now, [volume2], '風宮'), now), isTrue);
