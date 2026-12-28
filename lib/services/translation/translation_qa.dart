@@ -318,6 +318,60 @@ String enforceGlossary(
       });
     }
   }
+  return addressInTranslation(source, text, named);
+}
+
+/// How [source] addresses someone, when it does so the same way every
+/// time in the paragraph: さん is 씨, くん and 君 are 군 (the owner's
+/// word, 2026-12-28: one 佐藤さん was 사토, 사토 씨 and 사토 양 in one
+/// book, as an engine judged each paragraph). Null when the name stands
+/// alone, inside a longer name (佐藤こはる), or with two forms.
+String? _addressOf(String source, String name) {
+  String? form;
+  var at = source.indexOf(name);
+  if (at < 0) return null;
+  while (at >= 0) {
+    final after = source.substring(at + name.length);
+    final now = after.startsWith('さん')
+        ? '씨'
+        : after.startsWith('くん') || after.startsWith('君')
+            ? '군'
+            : null;
+    if (now == null || (form != null && form != now)) return null;
+    form = now;
+    at = source.indexOf(name, at + name.length);
+  }
+  return form;
+}
+
+/// [translation] of [source] with each of [people] addressed as the
+/// source addresses them (`_addressOf`): 사토는 and 사토 양은 become 사토
+/// 씨는 where the source has only 佐藤さん, 오시오 씨 becomes 오시오 군
+/// where it has only 押尾くん. A name called to (사토야) or with another
+/// title (선배, 님) is left as it is.
+String addressInTranslation(
+    String source, String translation, Iterable<GlossaryEntry> people) {
+  var text = translation;
+  for (final e in people) {
+    if (e.kind != GlossaryKind.person) continue;
+    final name = e.target.trim();
+    if (name.replaceAll(_space, '').runes.length < 2) continue;
+    final form = _addressOf(source, e.source);
+    if (form == null) continue;
+    final word = RegExp('(?<![가-힣])${RegExp.escape(name)}'
+        r'(?: ?(씨|군|양))?([가-힣]*)');
+    text = text.replaceAllMapped(word, (m) {
+      final had = m.group(1);
+      final rest = m.group(2)!;
+      if (had == form) return m.group(0)!;
+      if (!_particles.contains(rest) ||
+          const {'씨', '군', '양', '님', '쨩', '짱', '선배', '아', '야', '여'}
+              .contains(rest)) {
+        return m.group(0)!;
+      }
+      return '$name $form${_particleAfter(form, rest)}';
+    });
+  }
   return text;
 }
 

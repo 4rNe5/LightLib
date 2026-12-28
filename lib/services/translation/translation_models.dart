@@ -370,8 +370,8 @@ List<String> _styleRules({
           '(해, 할래, 해요, 하거든) - never -다 narration endings.',
       'Use 반말 for casual speech and 존댓말 for polite speech, matching '
           'the original. Translate forms of address naturally: 先輩 → '
-          '선배, 〜さん → 〜 씨, 〜くん → 〜 군 or the name alone, 〜ちゃん → '
-          '〜쨩, お兄ちゃん → 오빠 or 형 by context.',
+          '선배, 〜さん → 〜 씨 and 〜くん → 〜 군 every time, in narration '
+          'too, 〜ちゃん → 〜쨩, お兄ちゃん → 오빠 or 형 by context.',
       'Write Korean sound words (두근, 쾅, 끼잉) and keep sentence-final '
           'nuance (~거든, ~잖아, ~라고요).',
     ]);
@@ -556,7 +556,7 @@ Style:
 - Speech drops the hedges Korean does not say: 〜と思う, 〜気がする and 〜んだけど at the end of a casual line become its ending (「そこまで怒ることないと思うんだけど」 → “그렇게까지 화낼 건 없잖아.”).
 - Dialogue keeps each speaker's voice: casual stays casual (반말), polite stays polite (존댓말); a teenage girl sounds like one (~거든, ~잖아, 진짜), a parent warm, a joker playful.
 - 「」 become “ ”, 『』 and inner thoughts in （） become ‘ ’, and every line of dialogue ends with punctuation inside the quotes (“이제 됐어.”). Keep ……, ── and !? as they are.
-- Names are written exactly as the list of names below gives them, letter for letter, with no space inside a name (준타로, never 준 타로). A name not in the list is written by its Japanese reading in Hangul (翔太 → 쇼타, 美咲 → 미사키) without long vowels (ゆうな → 유나, こうへい → 코헤이), the same way every time. No kanji or kana may be left in the answer. Forms of address: 〜君 and 〜くん → 군 (翔太くん → 쇼타 군); 〜ちゃん is dropped (美咲ちゃん → 미사키, called to: 미사키야); 〜さん → 씨 (美咲さん → 미사키 씨), except between classmates: 군 when a girl politely names a boy, nothing when boys talk of a girl; a young girl called 〜さん by someone older → 양; a role with さん or 様 in polite speech → 님 (探偵さん → 탐정님, お客様 → 손님); 先輩 → 선배; お兄ちゃん is 오빠 from a girl and 형 from a boy; 父さん and 母さん are 아빠 and 엄마 for a young speaker.
+- Names are written exactly as the list of names below gives them, letter for letter, with no space inside a name (준타로, never 준 타로). A name not in the list is written by its Japanese reading in Hangul (翔太 → 쇼타, 美咲 → 미사키) without long vowels (ゆうな → 유나, こうへい → 코헤이), the same way every time. No kanji or kana may be left in the answer. Forms of address, the same every time whoever speaks, in narration and in speech alike: 〜君 and 〜くん → 군 (翔太くん → 쇼타 군); 〜ちゃん is dropped (美咲ちゃん → 미사키, called to: 미사키야); a name with 〜さん → 씨 (美咲さん → 미사키 씨, never 미사키 or 미사키 양); a role with さん or 様 in polite speech → 님 (探偵さん → 탐정님, お客様 → 손님); 先輩 → 선배; お兄ちゃん is 오빠 from a girl and 형 from a boy; 父さん and 母さん are 아빠 and 엄마 for a young speaker.
 - Numbers with a unit are written in digits (三十八度三分 → 38.3도, 一年生 → 1학년); 一人 and the like stay words (혼자).
 - Sound words and cries become natural Korean ones (ドキッ → 두근, グチャリ → 철퍽, ジンジン → 욱신욱신, いってぇ → 아파).
 - Translate every sentence, add nothing, explain nothing.""";
