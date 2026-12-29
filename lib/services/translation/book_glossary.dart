@@ -235,7 +235,11 @@ class BookGlossary {
   /// in the library stayed as it was. Terms and the reader's deletions
   /// come from the other volumes of a series too, and saved translations
   /// address people as the book does (さん 씨, くん 군).
-  static const currentVersion = 11;
+  /// Version 12: a family word, a role or a pronoun listed as a person
+  /// (俺 = 카즈토, 私 = 아메리아, お嬢様 = 지요사마, 妹 = 여동생) is no entry,
+  /// and an honorific spelled by its sound is written in Korean (아야모리
+  /// 센파이 → 아야모리 선배, 남동생군 → 남동생 군).
+  static const currentVersion = 12;
 
   /// The version this glossary was made as.
   final int version;
@@ -454,6 +458,8 @@ const _notHiraganaNames = {
   'おばあ', 'おじ', 'おば', 'かあ', 'とう', 'にい', 'ねえ', 'じい', 'ばあ',
   'あなた', 'おまえ', 'あんた', 'きみ', 'だれ', 'どなた', 'かれ', 'かのじょ',
   'じぶん', 'おきゃく', 'おじょう', 'おく', 'おかみ', 'だんな', 'むすめ',
+  'おれ', 'ぼく', 'わたし', 'あたし', 'わたくし', 'うち', 'おいら', 'わし',
+  'わがはい', 'せっしゃ', 'あるじ',
   'むすこ', 'おいしゃ', 'おまわり', 'その', 'この', 'あの', 'どの', 'した',
   'いた', 'いて', 'きた', 'して',
   'れた', 'った', 'ない', 'いる', 'ある', 'する', 'なる', 'という', 'こちら',
@@ -589,6 +595,112 @@ bool _neverAName(String source) =>
     _notHiraganaNames.contains(source) ||
     _grammarWord(source);
 
+/// An honorific of the source and how an engine spelled it in Korean
+/// (彩森先輩 = 아야모리 센파이, 弟クン = 남동생군): its Korean word.
+const _honorifics = [
+  ('先輩', ['센파이', '센빠이'], '선배'),
+  ('先生', ['센세이', '센세'], '선생님'),
+  ('さん', ['상', '산'], '씨'),
+  ('くん', ['쿤', '군'], '군'),
+  ('クン', ['쿤', '군'], '군'),
+  ('君', ['쿤', '군'], '군'),
+  ('様', ['사마'], '님'),
+  ('さま', ['사마'], '님'),
+  ('殿', ['도노'], '님'),
+];
+
+/// A name listed with its honorific, the honorific spelled by its sound
+/// (아야모리 센파이 on the owner's account): written as Korean says it -
+/// 아야모리 선배, 남동생 군. The reader's own entries stay.
+void _honorificsInKorean(Map<String, GlossaryEntry> entries) {
+  for (final e in entries.values.toList()) {
+    if (e.edited || e.kind != GlossaryKind.person) continue;
+    final target = e.target.trim();
+    for (final (jp, sounds, ko) in _honorifics) {
+      if (!e.source.endsWith(jp) || e.source.length <= jp.length) continue;
+      final sound = sounds.where(target.endsWith).firstOrNull;
+      if (sound == null) break;
+      final base = target.substring(0, target.length - sound.length).trim();
+      if (base.isEmpty) break;
+      final now = '$base $ko';
+      if (now != e.target) entries[e.source] = e.copyWith(target: now);
+      break;
+    }
+  }
+}
+
+/// Whether [word] is an ordinary Korean word for a person - family, a
+/// role, a pronoun: a glossary entry written so (妹 = 여동생, 俺 = 나) is
+/// no name, and taking it out asks for no paragraph to be made again.
+bool isOrdinaryKorean(String word) {
+  final w = word.replaceAll(RegExp(r'\s+'), '');
+  return kinKorean.contains(w) || _pronounsKorean.contains(w);
+}
+
+const _pronounsKorean = {
+  '나', '저', '너', '그', '그녀', '우리', '저희', '당신', '자네', '너희', '그들',
+  '이쪽', '저쪽', '본인', '자기',
+};
+
+/// Korean words for family and roles: never given 씨 or 군, whatever
+/// the glossary calls them (妹 listed as a person, 여동생).
+const kinKorean = {
+  '누나', '언니', '형', '오빠', '엄마', '아빠', '어머니', '아버지', '여동생',
+  '남동생', '동생', '할머니', '할아버지', '아저씨', '아줌마', '선생님', '선배',
+  '후배', '아가씨', '손님', '여러분', '딸', '아들', '이모', '고모', '삼촌',
+  '누님', '형님', '오라버니', '언니야', '사장님', '점장님', '부장님', '회장님',
+  '집사', '당주', '교장', '황제', '여제', '노파', '노인', '의붓아버지', '양아버지',
+  '새아버지', '시아버지', '장인', '의붓어머니', '새어머니', '오라비', '아가',
+};
+
+/// Whether [source] is a way of calling someone that is not a name -
+/// family (姉, 妹, ねえ), a role (先輩, 店長), a pronoun - even where a
+/// glossary lists it as a person: such a word with さん is 누나, 여동생분,
+/// never 누나 씨 (`addressInTranslation`).
+bool isKinOrRole(String source) {
+  final s = source.replaceAll(_honorificTail, '');
+  return _neverAName(s) ||
+      _rolesBefore.contains(s) ||
+      _kin.contains(s);
+}
+
+/// A family word, a role or a pronoun listed as a person (妹 = 여동생,
+/// 俺 = 카즈토, お嬢様 = 지요사마 on the owner's account): no name, and
+/// the engine was told to write it one way wherever it stood. Kept only
+/// where the book uses it as one person's name with an honorific and the
+/// engine wrote the ordinary Korean word (弟クン = 남동생 군).
+bool _kinListed(GlossaryEntry e) {
+  if (e.kind != GlossaryKind.person || !isKinOrRole(e.source)) return false;
+  final honorific = _honorifics.where((h) =>
+      e.source.length > h.$1.length && e.source.endsWith(h.$1)).firstOrNull;
+  if (honorific == null) return true;
+  var base = e.target.trim();
+  for (final sound in [...honorific.$2, honorific.$3]) {
+    if (base.endsWith(sound)) {
+      base = base.substring(0, base.length - sound.length).trim();
+      break;
+    }
+  }
+  return !kinKorean.contains(base.replaceAll(' ', ''));
+}
+
+final _honorificTail = RegExp(r'(さん|さま|様|くん|クン|君|ちゃん|チャン)$');
+
+/// A family word a name can end with, and its Korean.
+const _kinTails = {
+  '姉': ['누나', '언니', '누님'],
+  '姐': ['누나', '언니', '누님'],
+  '兄': ['오빠', '형', '형님', '오라버니'],
+};
+
+/// Family and household words _notNames and _rolesBefore leave out.
+const _kin = {
+  '妹', '弟', '義妹', '義弟', '義兄', '義姉', '息子', '孫', '嫁', '婿', '甥', '姪',
+  '従姉', '従兄', '従妹', '従弟', '祖母', '祖父', '叔母', '叔父', '伯母', '伯父',
+  '兄貴', '姉貴', '姐', '姐御', '兄様', '姉様', '兄上', '姉上', '義父', '義母',
+  '親父', 'お袋', '老婆', '老人', 'ねぇ', 'にぃ', 'ねえね', 'にいに', 'ネエ', 'ニイ', 'ネェ', 'ニィ',
+};
+
 /// Words that stand before an honorific without being anyone's name
 /// (彼女さん, お母さん, 天使様).
 const _notNames = {
@@ -598,6 +710,12 @@ const _notNames = {
   '友達', '奥', '旦那', 'お客', '客', '皆々', 'みな', 'お医者', '嬢', '坊', '婆',
   '爺', '娘', '叔', '伯', '様', '諸', '貴', '探偵', '助手', '変態', '刑事', '隣',
   'お隣',
+  // How someone says "I" or "he" (俺 = 카즈토 and 私 = 아메리아 were on the
+  // owner's account, in three and six volumes: the engine read the
+  // speaker as the word, and was told to write the name for every 俺).
+  '俺', '僕', '私', '彼', '貴女', '貴男', '貴殿', '相手', '先程', '輩', '皇帝', '吾輩', '我輩', '拙者', '我', '妾', '某', '貴様', '汝',
+  '主', '朕', 'あっし', 'オイラ', 'ウチ', 'ボクら', '俺たち', '俺達', '僕ら', '私達',
+  '私たち',
   // What someone is, said as what they are called (魔女さん, 勇者様): a
   // book has many of them (青の魔女, 花の魔女, 魔女集会), and an engine
   // asked for "the" 魔女 answered with one of them - 푸른마녀 - which was
@@ -1325,6 +1443,7 @@ List<GlossaryEntry> parseBookAnalysis(
     if (family != null) out[e.source] = e.copyWith(family: () => family);
   }
   _dropRoleNames(out);
+  _honorificsInKorean(out);
   _dropFragments(out, text);
   _onePersonOneSpelling(out, candidates);
   _namesAgree(out);
@@ -1974,7 +2093,31 @@ GlossaryEntry _spaced(GlossaryEntry e, Map<String, String> names) {
   if (e.source.contains('・')) {
     return e.copyWith(target: e.target.trim().replaceAll(RegExp(r'\s+'), ' '));
   }
+  // A name listed with its honorific, written in Korean (아야모리 선배,
+  // 남동생 군): the honorific is a word of its own.
+  final ko = _honorifics
+      .where((h) =>
+          e.source.length > h.$1.length &&
+          e.source.endsWith(h.$1))
+      .firstOrNull
+      ?.$3;
+  final words = e.target.trim().split(RegExp(r'\s+'));
+  if (ko != null && words.length >= 2 && words.last == ko) {
+    return e.copyWith(target: words.join(' '));
+  }
   final bare = e.target.replaceAll(' ', '');
+  // A name with a family word after it (雫姉 = 시즈쿠 누나, 想兄 = 소
+  // 오빠): the family word is a word of its own too.
+  final core = e.source.replaceAll(_honorificTail, '');
+  final kin = core.length > 1 ? _kinTails[core[core.length - 1]] : null;
+  final tail = kin?.where((k) => bare.length > k.length && bare.endsWith(k))
+      .firstOrNull;
+  if (tail != null) {
+    final base = e.target.trim();
+    return e.copyWith(
+        target: '${base.substring(0, base.length - tail.length).trim()} '
+            '$tail');
+  }
   final family = e.family;
   if (family == null || bare.isEmpty) return e.copyWith(target: bare);
   final hangul = names[family];
@@ -2000,7 +2143,7 @@ BookGlossary upgradeGlossary(BookGlossary old, BookSurvey survey) {
   final entries = <String, GlossaryEntry>{};
   for (final e in old.entries) {
     // (What the reader set stands, whatever the word.)
-    if (!e.edited && _neverAName(e.source)) continue;
+    if (!e.edited && (_neverAName(e.source) || _kinListed(e))) continue;
     final c = bySource[e.source];
     if (e.edited || c == null || e.target.isEmpty) {
       entries[e.source] = e;
@@ -2034,6 +2177,7 @@ BookGlossary upgradeGlossary(BookGlossary old, BookSurvey survey) {
   }
   _mergeBracketed(entries);
   _dropRoleNames(entries);
+  _honorificsInKorean(entries);
   _dropFragments(entries, survey.text);
   _onePersonOneSpelling(entries, bySource);
   _namesAgree(entries);
@@ -2183,6 +2327,10 @@ const _rolesBefore = {
 void _dropRoleNames(Map<String, GlossaryEntry> entries) {
   for (final e in entries.values.toList()) {
     if (e.edited || e.kind != GlossaryKind.person) continue;
+    if (_kinListed(e)) {
+      entries.remove(e.source);
+      continue;
+    }
     final s = e.source;
     for (var k = 1; k < s.length - 1; k++) {
       final role = s.substring(0, k);

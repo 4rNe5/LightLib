@@ -159,6 +159,30 @@ void main() {
       expect(addressInTranslation('蓮さん。', '렌.', const [ren]), '렌.');
     });
 
+    test('a family word or a role is never given 씨, listed or not', () {
+      for (final (src, tr, entry) in const [
+        ('妹さんが来た。', '여동생이 왔다.', GlossaryEntry(source: '妹', target: '여동생')),
+        ('姉さん。', '누나.', GlossaryEntry(source: '姉', target: '누나')),
+        ('お姉さんが。', '언니가.', GlossaryEntry(source: '姉', target: '언니')),
+        ('ねえさん！', '누나!', GlossaryEntry(source: 'ねえ', target: '누나')),
+        ('店長さん。', '점장님.', GlossaryEntry(source: '店長', target: '점장님')),
+        ('弟クンが。', '남동생 군이.', GlossaryEntry(source: '弟クン', target: '남동생 군')),
+        // (A family word the glossary spells as if a name: by the Korean.)
+        ('ばあばさん。', '할머니.', GlossaryEntry(source: 'ばあば', target: '할머니')),
+      ]) {
+        expect(addressInTranslation(src, tr, [entry]), tr, reason: src);
+      }
+      // A name beside them still takes its 씨.
+      expect(
+          addressInTranslation('佐藤さんのお父さんが来た。', '사토의 아버지가 오셨다.',
+              const [sato]),
+          '사토 씨의 아버지가 오셨다.');
+      expect(
+          addressInTranslation('父さん、母さん、皆さん、お客さん。',
+              '아빠, 엄마, 여러분, 손님.', const [sato]),
+          '아빠, 엄마, 여러분, 손님.');
+    });
+
     test('the glossary check writes it on every translation', () {
       final glossary =
           BookGlossary(entries: const [sato], complete: true, version: 11);

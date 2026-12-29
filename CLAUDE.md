@@ -366,6 +366,20 @@ debug key (only CI signs releases).
   writes it where the paragraph's source addresses a listed person one
   way only (`addressInTranslation`) - so saved translations are set
   right at the next upgrade without an engine.
+- What someone is called is no name (glossary version 12, the account's
+  166 glossaries read for odd shapes): 俺 = 카즈토 (3 volumes), 私 and 少女
+  = 아메리아 (6), お嬢様 = 지요사마 (11), 相手 = 아야네, 妹 = 여동생 - the
+  engine took the speaker for the word, and the prompt then told it to
+  write that name for every 俺. A pronoun, a family word or a role
+  listed as a person goes (`_kinListed`: kept only as a nickname with an
+  honorific whose Korean is the ordinary word, 弟クン = 남동생 군), and
+  its paragraphs are made again unless its Korean is an ordinary word
+  (`isOrdinaryKorean`: 나, 여동생, 집사 - nothing to set right). Such a
+  word never takes 씨 (`isKinOrRole`; checked on the source as written:
+  read as hiragana, リン was りん, a pet form, and went). An honorific
+  spelled by its sound is written in Korean (아야모리 센파이 → 아야모리
+  선배), and it and a family word after a name stay words of their own
+  (`_spaced`: 시즈쿠 누나, not 시즈쿠누나).
 - A glossary's rules changed: `BookGlossary.version`. An older one is set
   right from the book without a model (`upgradeGlossary`), and the saved
   translations after it (`translation_repair.dart`).

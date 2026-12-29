@@ -353,9 +353,12 @@ String addressInTranslation(
     String source, String translation, Iterable<GlossaryEntry> people) {
   var text = translation;
   for (final e in people) {
-    if (e.kind != GlossaryKind.person) continue;
+    if (e.kind != GlossaryKind.person || isKinOrRole(e.source)) continue;
     final name = e.target.trim();
-    if (name.replaceAll(_space, '').runes.length < 2) continue;
+    if (name.replaceAll(_space, '').runes.length < 2 ||
+        isOrdinaryKorean(name)) {
+      continue;
+    }
     final form = _addressOf(source, e.source);
     if (form == null) continue;
     final word = RegExp('(?<![가-힣])${RegExp.escape(name)}'

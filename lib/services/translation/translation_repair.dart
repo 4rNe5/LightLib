@@ -243,6 +243,9 @@ Future<int> redoDroppedEntries({
   var marked = 0;
   for (final e in dropped) {
     if (e.target.replaceAll(' ', '').runes.length < 2) continue;
+    // (俺 = 나, 妹 = 여동생: the word is right wherever it stands - making
+    // every paragraph with it again would buy nothing.)
+    if (isOrdinaryKorean(e.target)) continue;
     marked += await redoTranslationsWith(
         bookFile: bookFile,
         bookPath: bookPath,
